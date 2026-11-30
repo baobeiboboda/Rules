@@ -1,0 +1,148 @@
+# subconverter 的 clash_rule_base —— mihomo(Clash Meta) 基础配置
+# subconverter 会把 ini 生成的 proxy-groups / rules / rule-providers 合并进这里。
+#
+# 改动记录(2026-07-26):
+#   + profile.store-selected   面板里手动切的策略组重启后不再丢失【最重要】
+#   ~ log-level  silent → warning
+#   ~ dns 段重写:中外上游不再混用并发竞速
+#   - dns.enabled  删除(无效键,正确拼写是 enable)
+#   + enhanced-mode / unified-delay / tcp-concurrent / 顶层 ipv6 显式声明
+
+port: 7890
+socks-port: 7891
+allow-lan: true
+mode: rule
+ipv6: false
+
+# silent 会把 ruleset 下载失败、DNS 上游超时、节点异常全部静音,等于闭眼调试。
+# warning 只报问题,不吵。排查期间可以临时调到 info。
+log-level: warning
+
+external-controller: 0.0.0.0:9090
+
+# 统一延迟测量:扣掉握手耗时,节点延迟对比更准
+unified-delay: true
+# TCP 并发:同时向多个解析结果发起连接,用最快通的那个
+tcp-concurrent: true
+
+# 【必须有】否则在面板里手动选择的策略组,重启 mihomo 后全部回到默认值。
+# 你的 🐟 漏网之鱼 / 🛡️ 隐私防护 都依赖手动选择,没这行就是白选。
+profile:
+  store-selected: true
+
+dns:
+  # ┌──────────────────────────────────────────────────────────────────────┐
+  # │ ⚠️ 2026-07-26 起:nameserver 和 fallback 由 OpenClash UI 接管         │
+  # │                                                                      │
+  # │ openclash.config.enable_custom_dns = 1,OpenClash 会用它自己的        │
+  # │ DNS 服务器列表【覆盖】下面的 nameserver 和 fallback。改这两项要去    │
+  # │ LuCI → OpenClash → DNS 设置,改这个文件不生效。                       │
+  # │                                                                      │
+  # │ 其余键(respect-rules / default-nameserver / proxy-server-nameserver  │
+  # │ / fallback-filter / enhanced-mode / ipv6)OpenClash 不认识,原样        │
+  # │ 透传,仍然由本文件决定。                                              │
+  # │                                                                      │
+  # │ 想收回控制权:uci set openclash.config.enable_custom_dns='0'          │
+  # └──────────────────────────────────────────────────────────────────────┘
+  enable: true
+  ipv6: false
+
+  # 不能改 fake-ip:NAS 的 MAC 在 OpenClash 黑名单里,流量不进 mihomo。
+  # fake-ip 下它会拿到 198.18.x.x 但没人反查映射 → 所有国外域名彻底不通。
+  # (PT/BT 其实不受 fake-ip 影响,peer 连接走裸 IP 不经过 DNS;是 NAS 受影响)
+  enhanced-mode: redir-host
+
+  # 解析下面那些 DNS 服务器自身的域名(如 dns.google)用。只能填纯 IP。
+  default-nameserver:
+    - 202.96.69.38
+    - 202.96.64.68
+    - 223.5.5.5
+    - 119.29.29.29
+
+  # 默认上游 —— 采用 2026-07-26 实测能通的那套(原由 OpenClash UI 注入),
+  # 并把电信 ISP DNS 加在最前面。
+  #
+  # 关键:【全部是国内上游】。原配置里混了 8.8.8.8 / 8.8.4.4,明文 UDP 打 Google
+  # 在大陆会「快速返回投毒答案」并赢下组内竞速,是有害而非无用,已彻底移除。
+  #
+  # 组内是「最快的赢」,所以明文会稳定赢过 DoH。这是有意的取舍:
+  #   + 国内域名由最近的 ISP DNS 解析 → CDN 节点定位最准(之前用 114DNS
+  #     解析出的是北方联通节点,对电信线路是跨网)
+  #   + 国外域名被明文投毒 → fallback-filter 判定非 CN IP → 切 fallback
+  #     → 拿到真实 IP。代价是每次国外解析要等两组都返回。
+  # 想要更确定的行为(不依赖投毒被识别),就把明文那 6 条删掉只留 DoH,
+  # 代价是国内 CDN 精度下降。当前选择是优先保国内速度。
+  nameserver:
+    # 明文组 —— ISP DNS 排最前,它通常最近、对自家 CDN 定位最准
+    - 202.96.69.38
+    - 202.96.64.68
+    - 223.5.5.5
+    - 119.29.29.29
+    - 119.28.28.28
+    - 114.114.114.114
+    # 加密组 —— 明文全部不可用时的保底(正常情况抢不过上面)
+    - https://dns.alidns.com/dns-query
+    - https://doh.pub/dns-query
+
+  # 专门解析机场节点域名,走国内直连,打断「要连节点得先解析节点」的死锁。
+  # respect-rules 开启后这一项是【必须】的,否则启动死锁。
+  proxy-server-nameserver:
+    - https://223.5.5.5/dns-query
+
+  # 【关键】让 DNS 上游连接走策略规则(即经代理出去),而不是直连。
+  #
+  # 为什么必须开:mihomo 的 DNS 上游连接是它自己发起的,而 OpenClash 的
+  # router_self_proxy 必须排除 mihomo 自身流量(否则代理自己=无限环),
+  # 所以 fallback 的连接永远是直连出去 → 国外 DNS 端口被墙 → 超时 →
+  # 国外域名【完全解析不了】(实测 5001ms 超时返回空)。
+  #
+  # respect-rules 是在 mihomo 内部把这些连接交给 outbound 处理,
+  # 不经过防火墙,因此不受「排除自身流量」影响。
+  respect-rules: true
+
+  # 国外域名的可信上游 —— 采用 2026-07-26 实测能通的那套。
+  #
+  # 全部是 DoH(443)。原来的 tls://dns.google:853 / tls://1.0.0.1:853 实测
+  # 完全连不通(直连 5s 超时),导致国外域名【一个都解析不出来】:
+  # 853 是 DoT 专用端口、特征明显,国内被针对;443 混在普通 HTTPS 里过得去。
+  #
+  # 这些连接靠上面的 respect-rules: true 经代理出去。日本的几个上游延迟低,
+  # 走日本节点时很快。
+  fallback:
+    - https://dns.cloudflare.com/dns-query
+    # ↑ 是域名,需要先由 default-nameserver(明文国内 DNS)解析,这一步本身
+    # 可能被投毒。下面这条是同一家的纯 IP 形式,不依赖 bootstrap,作为冗余。
+    - https://1.1.1.1/dns-query
+    - https://public.dns.iij.jp/dns-query
+    - https://jp.tiar.app/dns-query
+    - https://jp.tiarap.org/dns-query
+    - tls://dot.tiar.app
+
+  # 判定逻辑:nameserver 的结果若是 CN IP 就直接用(国内站,国内 DNS 权威);
+  # 若不是 CN IP,认为国内 DNS 可能污染或不合适,改用 fallback 的结果。
+  # 只依赖 GeoIP 数据库(OpenClash 自己维护),不依赖那 72 条 raw.githubusercontent
+  # 的 ruleset —— 那些在大陆经常拉不下来且静默失败。
+  fallback-filter:
+    geoip: true
+    geoip-code: CN
+    ipcidr:
+      - 0.0.0.0/32
+      - 240.0.0.0/4
+    domain:
+      - '+.google.com'
+      - '+.googleapis.com'
+      - '+.gstatic.com'
+      - '+.youtube.com'
+      - '+.github.com'
+
+# ─────────────────────────────────────────────────────────────────────────
+# 等 MosDNS 部署好之后(见 MOSDNS/DNS.md),把上面 nameserver / fallback /
+# fallback-filter 三段替换成下面这一段。分流决策移交 MosDNS,
+# 不要再留 fallback —— 否则又变回「两个上游竞速、结果不确定」。
+#
+#   nameserver:
+#     - "127.0.0.1:5335"
+#
+# 注意 proxy-server-nameserver 保持指向国内 DoH,不要指向 MosDNS:
+# 开机时 MosDNS 的国外上游还依赖代理可用,指过去会形成启动死锁。
+# ─────────────────────────────────────────────────────────────────────────

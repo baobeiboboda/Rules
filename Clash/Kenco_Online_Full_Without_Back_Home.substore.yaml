@@ -1,0 +1,425 @@
+# Generated from Kenco_Online_Full_Without_Back_Home.ini.
+# Sub-Store usage: Files -> Mihomo config -> source subscription/collection
+# -> apply this file as an override. Do not add a proxies key here.
+# Regenerate with: python3 Clash/generate_substore_config.py
+
+# subconverter 的 clash_rule_base —— mihomo(Clash Meta) 基础配置
+# subconverter 会把 ini 生成的 proxy-groups / rules / rule-providers 合并进这里。
+#
+# 改动记录(2026-07-26):
+#   + profile.store-selected   面板里手动切的策略组重启后不再丢失【最重要】
+#   ~ log-level  silent → warning
+#   ~ dns 段重写:中外上游不再混用并发竞速
+#   - dns.enabled  删除(无效键,正确拼写是 enable)
+#   + enhanced-mode / unified-delay / tcp-concurrent / 顶层 ipv6 显式声明
+
+port: 7890
+socks-port: 7891
+allow-lan: true
+mode: rule
+ipv6: false
+
+# silent 会把 ruleset 下载失败、DNS 上游超时、节点异常全部静音,等于闭眼调试。
+# warning 只报问题,不吵。排查期间可以临时调到 info。
+log-level: warning
+
+external-controller: 0.0.0.0:9090
+
+# 统一延迟测量:扣掉握手耗时,节点延迟对比更准
+unified-delay: true
+# TCP 并发:同时向多个解析结果发起连接,用最快通的那个
+tcp-concurrent: true
+
+# 【必须有】否则在面板里手动选择的策略组,重启 mihomo 后全部回到默认值。
+# 你的 🐟 漏网之鱼 / 🛡️ 隐私防护 都依赖手动选择,没这行就是白选。
+profile:
+  store-selected: true
+
+dns:
+  # ┌──────────────────────────────────────────────────────────────────────┐
+  # │ ⚠️ 2026-07-26 起:nameserver 和 fallback 由 OpenClash UI 接管         │
+  # │                                                                      │
+  # │ openclash.config.enable_custom_dns = 1,OpenClash 会用它自己的        │
+  # │ DNS 服务器列表【覆盖】下面的 nameserver 和 fallback。改这两项要去    │
+  # │ LuCI → OpenClash → DNS 设置,改这个文件不生效。                       │
+  # │                                                                      │
+  # │ 其余键(respect-rules / default-nameserver / proxy-server-nameserver  │
+  # │ / fallback-filter / enhanced-mode / ipv6)OpenClash 不认识,原样        │
+  # │ 透传,仍然由本文件决定。                                              │
+  # │                                                                      │
+  # │ 想收回控制权:uci set openclash.config.enable_custom_dns='0'          │
+  # └──────────────────────────────────────────────────────────────────────┘
+  enable: true
+  ipv6: false
+
+  # 不能改 fake-ip:NAS 的 MAC 在 OpenClash 黑名单里,流量不进 mihomo。
+  # fake-ip 下它会拿到 198.18.x.x 但没人反查映射 → 所有国外域名彻底不通。
+  # (PT/BT 其实不受 fake-ip 影响,peer 连接走裸 IP 不经过 DNS;是 NAS 受影响)
+  enhanced-mode: redir-host
+
+  # 解析下面那些 DNS 服务器自身的域名(如 dns.google)用。只能填纯 IP。
+  default-nameserver:
+    - 202.96.69.38
+    - 202.96.64.68
+    - 223.5.5.5
+    - 119.29.29.29
+
+  # 默认上游 —— 采用 2026-07-26 实测能通的那套(原由 OpenClash UI 注入),
+  # 并把电信 ISP DNS 加在最前面。
+  #
+  # 关键:【全部是国内上游】。原配置里混了 8.8.8.8 / 8.8.4.4,明文 UDP 打 Google
+  # 在大陆会「快速返回投毒答案」并赢下组内竞速,是有害而非无用,已彻底移除。
+  #
+  # 组内是「最快的赢」,所以明文会稳定赢过 DoH。这是有意的取舍:
+  #   + 国内域名由最近的 ISP DNS 解析 → CDN 节点定位最准(之前用 114DNS
+  #     解析出的是北方联通节点,对电信线路是跨网)
+  #   + 国外域名被明文投毒 → fallback-filter 判定非 CN IP → 切 fallback
+  #     → 拿到真实 IP。代价是每次国外解析要等两组都返回。
+  # 想要更确定的行为(不依赖投毒被识别),就把明文那 6 条删掉只留 DoH,
+  # 代价是国内 CDN 精度下降。当前选择是优先保国内速度。
+  nameserver:
+    # 明文组 —— ISP DNS 排最前,它通常最近、对自家 CDN 定位最准
+    - 202.96.69.38
+    - 202.96.64.68
+    - 223.5.5.5
+    - 119.29.29.29
+    - 119.28.28.28
+    - 114.114.114.114
+    # 加密组 —— 明文全部不可用时的保底(正常情况抢不过上面)
+    - https://dns.alidns.com/dns-query
+    - https://doh.pub/dns-query
+
+  # 专门解析机场节点域名,走国内直连,打断「要连节点得先解析节点」的死锁。
+  # respect-rules 开启后这一项是【必须】的,否则启动死锁。
+  proxy-server-nameserver:
+    - https://223.5.5.5/dns-query
+
+  # 【关键】让 DNS 上游连接走策略规则(即经代理出去),而不是直连。
+  #
+  # 为什么必须开:mihomo 的 DNS 上游连接是它自己发起的,而 OpenClash 的
+  # router_self_proxy 必须排除 mihomo 自身流量(否则代理自己=无限环),
+  # 所以 fallback 的连接永远是直连出去 → 国外 DNS 端口被墙 → 超时 →
+  # 国外域名【完全解析不了】(实测 5001ms 超时返回空)。
+  #
+  # respect-rules 是在 mihomo 内部把这些连接交给 outbound 处理,
+  # 不经过防火墙,因此不受「排除自身流量」影响。
+  respect-rules: true
+
+  # 国外域名的可信上游 —— 采用 2026-07-26 实测能通的那套。
+  #
+  # 全部是 DoH(443)。原来的 tls://dns.google:853 / tls://1.0.0.1:853 实测
+  # 完全连不通(直连 5s 超时),导致国外域名【一个都解析不出来】:
+  # 853 是 DoT 专用端口、特征明显,国内被针对;443 混在普通 HTTPS 里过得去。
+  #
+  # 这些连接靠上面的 respect-rules: true 经代理出去。日本的几个上游延迟低,
+  # 走日本节点时很快。
+  fallback:
+    - https://dns.cloudflare.com/dns-query
+    # ↑ 是域名,需要先由 default-nameserver(明文国内 DNS)解析,这一步本身
+    # 可能被投毒。下面这条是同一家的纯 IP 形式,不依赖 bootstrap,作为冗余。
+    - https://1.1.1.1/dns-query
+    - https://public.dns.iij.jp/dns-query
+    - https://jp.tiar.app/dns-query
+    - https://jp.tiarap.org/dns-query
+    - tls://dot.tiar.app
+
+  # 判定逻辑:nameserver 的结果若是 CN IP 就直接用(国内站,国内 DNS 权威);
+  # 若不是 CN IP,认为国内 DNS 可能污染或不合适,改用 fallback 的结果。
+  # 只依赖 GeoIP 数据库(OpenClash 自己维护),不依赖那 72 条 raw.githubusercontent
+  # 的 ruleset —— 那些在大陆经常拉不下来且静默失败。
+  fallback-filter:
+    geoip: true
+    geoip-code: CN
+    ipcidr:
+      - 0.0.0.0/32
+      - 240.0.0.0/4
+    domain:
+      - '+.google.com'
+      - '+.googleapis.com'
+      - '+.gstatic.com'
+      - '+.youtube.com'
+      - '+.github.com'
+
+# ─────────────────────────────────────────────────────────────────────────
+# 等 MosDNS 部署好之后(见 MOSDNS/DNS.md),把上面 nameserver / fallback /
+# fallback-filter 三段替换成下面这一段。分流决策移交 MosDNS,
+# 不要再留 fallback —— 否则又变回「两个上游竞速、结果不确定」。
+#
+#   nameserver:
+#     - "127.0.0.1:5335"
+#
+# 注意 proxy-server-nameserver 保持指向国内 DoH,不要指向 MosDNS:
+# 开机时 MosDNS 的国外上游还依赖代理可用,指过去会形成启动死锁。
+# ─────────────────────────────────────────────────────────────────────────
+
+# Reusable YAML anchors for remote rule providers.
+rule-anchor:
+  classical-yaml: &classical-yaml {type: http, interval: 86400, behavior: classical, format: yaml, proxy: '♻️ 自动选择'}
+  classical-text: &classical-text {type: http, interval: 86400, behavior: classical, format: text, proxy: '♻️ 自动选择'}
+  domain-mrs: &domain-mrs {type: http, interval: 86400, behavior: domain, format: mrs, proxy: '♻️ 自动选择'}
+  domain-yaml: &domain-yaml {type: http, interval: 86400, behavior: domain, format: yaml, proxy: '♻️ 自动选择'}
+  domain-text: &domain-text {type: http, interval: 86400, behavior: domain, format: text, proxy: '♻️ 自动选择'}
+  ipcidr-mrs: &ipcidr-mrs {type: http, interval: 86400, behavior: ipcidr, format: mrs, proxy: '♻️ 自动选择'}
+  ipcidr-yaml: &ipcidr-yaml {type: http, interval: 86400, behavior: ipcidr, format: yaml, proxy: '♻️ 自动选择'}
+  ipcidr-text: &ipcidr-text {type: http, interval: 86400, behavior: ipcidr, format: text, proxy: '♻️ 自动选择'}
+
+rule-providers:
+  r001_synology: {<<: *classical-text, url: 'https://raw.githubusercontent.com/baobeiboboda/Rules/main/Rule/Synology.list'}
+  r002_proxy: {<<: *classical-text, url: 'https://raw.githubusercontent.com/baobeiboboda/Rules/main/Rule/Proxy.list'}
+  r003_ptwithvpn: {<<: *classical-text, url: 'https://raw.githubusercontent.com/baobeiboboda/Rules/main/Rule/PTWithVPN.list'}
+  r004_ptwithdirect: {<<: *classical-text, url: 'https://raw.githubusercontent.com/baobeiboboda/Rules/main/Rule/PTWithDirect.list'}
+  r005_btdownload: {<<: *classical-text, url: 'https://raw.githubusercontent.com/baobeiboboda/Rules/main/Rule/BTDownload.list'}
+  r006_category_ads_all: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ads-all.mrs'}
+  r007_speedtest: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/speedtest.mrs'}
+  r008_longbridge: {<<: *classical-text, url: 'https://raw.githubusercontent.com/baobeiboboda/Rules/refs/heads/main/Rule/longbridge.list'}
+  r009_futu_domain: {<<: *classical-text, url: 'https://raw.githubusercontent.com/baobeiboboda/Rules/main/Rule/futu_domain.list'}
+  r010_futu_ip: {<<: *classical-text, url: 'https://raw.githubusercontent.com/baobeiboboda/Rules/main/Rule/futu_ip.list'}
+  r011_openai: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/openai.mrs'}
+  r012_anthropic: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/anthropic.mrs'}
+  r013_google_gemini: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google-gemini.mrs'}
+  r014_apple_intelligence: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple-intelligence.mrs'}
+  r015_primevideo: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/primevideo.mrs'}
+  r016_hbo: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/hbo.mrs'}
+  r017_tvb: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/tvb.mrs'}
+  r018_bahamut: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/bahamut.mrs'}
+  r019_bilibili: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/bilibili.mrs'}
+  r020_youtube: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/youtube.mrs'}
+  r021_netflix: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/netflix.mrs'}
+  r022_netflix_2: {<<: *ipcidr-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/netflix.mrs'}
+  r023_disney: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/disney.mrs'}
+  r024_tiktok: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/tiktok.mrs'}
+  r025_github: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/github.mrs'}
+  r026_telegram: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/telegram.mrs'}
+  r027_telegram_2: {<<: *ipcidr-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/telegram.mrs'}
+  r028_truthsocial_no_resolve: {<<: *classical-yaml, url: 'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/TruthSocial/TruthSocial_No_Resolve.yaml'}
+  r029_apple: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple.mrs'}
+  r030_microsoft: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/microsoft.mrs'}
+  r031_google: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.mrs'}
+  r032_google_2: {<<: *ipcidr-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/google.mrs'}
+  r033_nintendo: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/nintendo.mrs'}
+  r034_epicgames: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/epicgames.mrs'}
+  r035_riot: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/riot.mrs'}
+  r036_steam: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/steam.mrs'}
+  r037_blizzard: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/blizzard.mrs'}
+  r038_category_pt: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-pt.mrs'}
+  r039_globalmedia_classical_no_resolve: {<<: *classical-yaml, url: 'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/GlobalMedia/GlobalMedia_Classical_No_Resolve.yaml'}
+  r040_cn: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs'}
+  r041_cloudflare: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cloudflare.mrs'}
+  r042_cloudflare_2: {<<: *ipcidr-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cloudflare.mrs'}
+  r043_geolocation_cn: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/geolocation-!cn.mrs'}
+
+proxy-groups:
+  - name: '🌐 总模式'
+    type: select
+    proxies: ['🚀 手动切换', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', 'DIRECT']
+  - name: '🚀 手动切换'
+    type: select
+    include-all-proxies: true
+  - name: '♻️ 自动选择'
+    type: url-test
+    include-all-proxies: true
+    exclude-filter: '剩余流量|距离下次|套餐到期|官网|重置|IN-HKG|TR-HKG|AU-|CA-|DE-|JP-HKG|TW-HKG|US-HKG'
+    url: 'http://www.gstatic.com/generate_204'
+    interval: 300
+    tolerance: 50
+  - name: '🆎 AdBlock'
+    type: select
+    proxies: ['REJECT', 'DIRECT']
+  - name: '🎯 国内流量'
+    type: select
+    proxies: ['DIRECT', '🌐 总模式']
+  - name: '🚆 Speedtest'
+    type: select
+    proxies: ['DIRECT', '🌐 总模式']
+  - name: '🚆 Longbridge'
+    type: select
+    proxies: ['DIRECT', '🌐 总模式']
+  - name: '🚆 Futu'
+    type: select
+    proxies: ['DIRECT', '🌐 总模式']
+  - name: '👨‍💻 ChatGPT'
+    type: select
+    proxies: ['🇺🇸 美国节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🏳️‍🌈 台湾节点', '🌍 其他地区', '🌐 总模式', '🚀 手动切换', 'DIRECT']
+  - name: '👨‍💻 Claude'
+    type: select
+    proxies: ['🇺🇸 美国节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🏳️‍🌈 台湾节点', '🌍 其他地区', '🌐 总模式', '🚀 手动切换', 'DIRECT']
+  - name: '👨‍💻 Gemini'
+    type: select
+    proxies: ['🇺🇸 美国节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🏳️‍🌈 台湾节点', '🌍 其他地区', '🌐 总模式', '🚀 手动切换', 'DIRECT']
+  - name: '🍎 Intelligence'
+    type: select
+    proxies: ['🇺🇸 美国节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🏳️‍🌈 台湾节点', '🌍 其他地区', '🌐 总模式', '🚀 手动切换', 'DIRECT']
+  - name: '📀 PrimeVideo'
+    type: select
+    proxies: ['🇺🇸 美国节点', '🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+  - name: '🎦 HBO'
+    type: select
+    proxies: ['🇺🇸 美国节点', '🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+  - name: '📼 TVB'
+    type: select
+    proxies: ['🇭🇰 香港节点', '🌐 总模式', '♻️ 自动选择', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+  - name: '📺 巴哈姆特'
+    type: select
+    proxies: ['🏳️‍🌈 台湾节点', '🌐 总模式', '🚀 手动切换', 'DIRECT']
+  - name: '📺 Bilibili'
+    type: select
+    proxies: ['DIRECT', '🏳️‍🌈 台湾节点', '🇭🇰 香港节点']
+  - name: '📹 YouTube'
+    type: select
+    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+  - name: '🎥 奈飞视频'
+    type: select
+    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+  - name: '🎥 Disney'
+    type: select
+    proxies: ['🌐 总模式', '♻️ 自动选择', '🇺🇸 美国节点', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+  - name: '🎵 TikTok'
+    type: select
+    proxies: ['🇺🇸 美国节点', '🇯🇵 日本节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🌍 其他地区', '🌐 总模式', '🚀 手动切换', 'DIRECT']
+  - name: '👨‍💻 Github'
+    type: select
+    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+  - name: '📲 电报消息'
+    type: select
+    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+  - name: '💵 TruthSocial'
+    type: select
+    proxies: ['🌐 总模式', '♻️ 自动选择', '🇺🇸 美国节点', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+  - name: '🕹️ Nintendo'
+    type: select
+    proxies: ['DIRECT', '🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
+  - name: '🎮 Epic'
+    type: select
+    proxies: ['DIRECT', '🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
+  - name: '🎮 Riot'
+    type: select
+    proxies: ['DIRECT', '🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
+  - name: '🎮 Steam'
+    type: select
+    proxies: ['DIRECT', '🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
+  - name: '🎮 Blizzard'
+    type: select
+    proxies: ['DIRECT', '🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
+  - name: '⏬ PTVPN'
+    type: select
+    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+  - name: '⏬ PT下载'
+    type: select
+    proxies: ['DIRECT', '🌐 总模式', '🚀 手动切换']
+  - name: '⏬ 下载服务'
+    type: select
+    proxies: ['DIRECT', '🌐 总模式', '🚀 手动切换']
+  - name: '🍎 苹果服务'
+    type: select
+    proxies: ['🌐 总模式', 'DIRECT', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
+  - name: 'Ⓜ️ 微软服务'
+    type: select
+    proxies: ['🌐 总模式', 'DIRECT', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
+  - name: '📢 谷歌服务'
+    type: select
+    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+  - name: '🌍 国外媒体'
+    type: select
+    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+  - name: '🏎️ cloudflare'
+    type: select
+    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+  - name: '🚀 全球网站'
+    type: select
+    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+  - name: '🇯🇵 日本网站'
+    type: select
+    proxies: ['🇯🇵 日本节点', '🌐 总模式', '🚀 手动切换', 'DIRECT']
+  - name: '🐟 漏网之鱼'
+    type: select
+    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+  - name: '🇭🇰 香港节点'
+    type: url-test
+    include-all-proxies: true
+    filter: '(🇭🇰|香港|HK)'
+    url: 'http://www.gstatic.com/generate_204'
+    interval: 300
+    tolerance: 50
+  - name: '🏳️‍🌈 台湾节点'
+    type: url-test
+    include-all-proxies: true
+    filter: '(🏳️‍🌈|🇹🇼|台湾|TW)'
+    url: 'http://www.gstatic.com/generate_204'
+    interval: 300
+    tolerance: 50
+  - name: '🇸🇬 坡县节点'
+    type: url-test
+    include-all-proxies: true
+    filter: '(🇸🇬|新加坡|坡县|SG)'
+    url: 'http://www.gstatic.com/generate_204'
+    interval: 300
+    tolerance: 50
+  - name: '🇯🇵 日本节点'
+    type: url-test
+    include-all-proxies: true
+    filter: '(🇯🇵|日本|JP)'
+    url: 'http://www.gstatic.com/generate_204'
+    interval: 300
+    tolerance: 50
+  - name: '🇺🇸 美国节点'
+    type: url-test
+    include-all-proxies: true
+    filter: '(🇺🇸|🇺🇲|美国|US)'
+    url: 'http://www.gstatic.com/generate_204'
+    interval: 300
+    tolerance: 50
+  - name: '🌍 其他地区'
+    type: url-test
+    include-all-proxies: true
+    filter: '(🇰🇷|🇨🇦|🇬🇧|🇫🇷|🇩🇪|🇹🇷|韩国|加拿大|英国|法国|德国|土耳其|KR|CA|UK|FR|DE|TR)'
+    url: 'http://www.gstatic.com/generate_204'
+    interval: 300
+    tolerance: 50
+
+rules:
+  - 'RULE-SET,r001_synology,🎯 国内流量'
+  - 'RULE-SET,r002_proxy,🚀 全球网站'
+  - 'RULE-SET,r003_ptwithvpn,⏬ PTVPN'
+  - 'RULE-SET,r004_ptwithdirect,🎯 国内流量'
+  - 'RULE-SET,r005_btdownload,⏬ PT下载'
+  - 'RULE-SET,r006_category_ads_all,🆎 AdBlock'
+  - 'RULE-SET,r007_speedtest,🚆 Speedtest'
+  - 'RULE-SET,r008_longbridge,🚆 Longbridge'
+  - 'RULE-SET,r009_futu_domain,🚆 Futu'
+  - 'RULE-SET,r010_futu_ip,🚆 Futu'
+  - 'RULE-SET,r011_openai,👨‍💻 ChatGPT'
+  - 'RULE-SET,r012_anthropic,👨‍💻 Claude'
+  - 'RULE-SET,r013_google_gemini,👨‍💻 Gemini'
+  - 'RULE-SET,r014_apple_intelligence,🍎 Intelligence'
+  - 'RULE-SET,r015_primevideo,📀 PrimeVideo'
+  - 'RULE-SET,r016_hbo,🎦 HBO'
+  - 'RULE-SET,r017_tvb,📼 TVB'
+  - 'RULE-SET,r018_bahamut,📺 巴哈姆特'
+  - 'RULE-SET,r019_bilibili,📺 Bilibili'
+  - 'RULE-SET,r020_youtube,📹 YouTube'
+  - 'RULE-SET,r021_netflix,🎥 奈飞视频'
+  - 'RULE-SET,r022_netflix_2,🎥 奈飞视频,no-resolve'
+  - 'RULE-SET,r023_disney,🎥 Disney'
+  - 'RULE-SET,r024_tiktok,🎵 TikTok'
+  - 'RULE-SET,r025_github,👨‍💻 Github'
+  - 'RULE-SET,r026_telegram,📲 电报消息'
+  - 'RULE-SET,r027_telegram_2,📲 电报消息,no-resolve'
+  - 'RULE-SET,r028_truthsocial_no_resolve,💵 TruthSocial'
+  - 'RULE-SET,r029_apple,🍎 苹果服务'
+  - 'RULE-SET,r030_microsoft,Ⓜ️ 微软服务'
+  - 'RULE-SET,r031_google,📢 谷歌服务'
+  - 'RULE-SET,r032_google_2,📢 谷歌服务,no-resolve'
+  - 'RULE-SET,r033_nintendo,🕹️ Nintendo'
+  - 'RULE-SET,r034_epicgames,🎮 Epic'
+  - 'RULE-SET,r035_riot,🎮 Riot'
+  - 'RULE-SET,r036_steam,🎮 Steam'
+  - 'RULE-SET,r037_blizzard,🎮 Blizzard'
+  - 'RULE-SET,r038_category_pt,⏬ 下载服务'
+  - 'RULE-SET,r039_globalmedia_classical_no_resolve,🌍 国外媒体'
+  - 'RULE-SET,r040_cn,🎯 国内流量'
+  - 'RULE-SET,r041_cloudflare,🏎️ cloudflare'
+  - 'RULE-SET,r042_cloudflare_2,🏎️ cloudflare,no-resolve'
+  - 'RULE-SET,r043_geolocation_cn,🚀 全球网站'
+  - 'GEOIP,CN,🎯 国内流量'
+  - 'GEOIP,JP,🇯🇵 日本网站'
+  - 'MATCH,🐟 漏网之鱼'

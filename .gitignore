@@ -1,0 +1,20 @@
+# macOS
+.DS_Store
+._*
+
+# Editors / local agent config
+.claude/
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Sub-Store 敏感数据与运行产物（绝对不要提交到公开仓库）
+sub-store/.env
+sub-store/data/
+sub-store/*.yaml
+sub-store/*.yml
+!sub-store/compose.yaml
+!sub-store/compose.yml
