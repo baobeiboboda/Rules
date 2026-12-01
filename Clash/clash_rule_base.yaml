@@ -113,10 +113,8 @@ dns:
     # ↑ 是域名,需要先由 default-nameserver(明文国内 DNS)解析,这一步本身
     # 可能被投毒。下面这条是同一家的纯 IP 形式,不依赖 bootstrap,作为冗余。
     - https://1.1.1.1/dns-query
+    - https://dns.google/dns-query
     - https://public.dns.iij.jp/dns-query
-    - https://jp.tiar.app/dns-query
-    - https://jp.tiarap.org/dns-query
-    - tls://dot.tiar.app
 
   # 判定逻辑:nameserver 的结果若是 CN IP 就直接用(国内站,国内 DNS 权威);
   # 若不是 CN IP,认为国内 DNS 可能污染或不合适,改用 fallback 的结果。

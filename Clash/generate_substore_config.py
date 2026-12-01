@@ -102,7 +102,11 @@ def parse_rules(lines: list[str]) -> tuple[list[dict[str, str]], list[str]]:
                 seen_inline_rules.add(rule)
             continue
         if source.startswith("[]"):
-            rule = f"{source[2:]},{policy}"
+            inline = source[2:]
+            if inline.endswith(",no-resolve"):
+                rule = f"{inline[:-len(',no-resolve')]},{policy},no-resolve"
+            else:
+                rule = f"{inline},{policy}"
             if rule not in seen_inline_rules:
                 rules.append(rule)
                 seen_inline_rules.add(rule)
