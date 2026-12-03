@@ -160,14 +160,14 @@ proxy-providers:
 
 # Reusable YAML anchors for remote rule providers.
 rule-anchor:
-  classical-yaml: &classical-yaml {type: http, interval: 86400, behavior: classical, format: yaml, proxy: '♻️ 自动选择'}
-  classical-text: &classical-text {type: http, interval: 86400, behavior: classical, format: text, proxy: '♻️ 自动选择'}
-  domain-mrs: &domain-mrs {type: http, interval: 86400, behavior: domain, format: mrs, proxy: '♻️ 自动选择'}
-  domain-yaml: &domain-yaml {type: http, interval: 86400, behavior: domain, format: yaml, proxy: '♻️ 自动选择'}
-  domain-text: &domain-text {type: http, interval: 86400, behavior: domain, format: text, proxy: '♻️ 自动选择'}
-  ipcidr-mrs: &ipcidr-mrs {type: http, interval: 86400, behavior: ipcidr, format: mrs, proxy: '♻️ 自动选择'}
-  ipcidr-yaml: &ipcidr-yaml {type: http, interval: 86400, behavior: ipcidr, format: yaml, proxy: '♻️ 自动选择'}
-  ipcidr-text: &ipcidr-text {type: http, interval: 86400, behavior: ipcidr, format: text, proxy: '♻️ 自动选择'}
+  classical-yaml: &classical-yaml {type: http, interval: 86400, behavior: classical, format: yaml, proxy: '♻️ 非港台自动'}
+  classical-text: &classical-text {type: http, interval: 86400, behavior: classical, format: text, proxy: '♻️ 非港台自动'}
+  domain-mrs: &domain-mrs {type: http, interval: 86400, behavior: domain, format: mrs, proxy: '♻️ 非港台自动'}
+  domain-yaml: &domain-yaml {type: http, interval: 86400, behavior: domain, format: yaml, proxy: '♻️ 非港台自动'}
+  domain-text: &domain-text {type: http, interval: 86400, behavior: domain, format: text, proxy: '♻️ 非港台自动'}
+  ipcidr-mrs: &ipcidr-mrs {type: http, interval: 86400, behavior: ipcidr, format: mrs, proxy: '♻️ 非港台自动'}
+  ipcidr-yaml: &ipcidr-yaml {type: http, interval: 86400, behavior: ipcidr, format: yaml, proxy: '♻️ 非港台自动'}
+  ipcidr-text: &ipcidr-text {type: http, interval: 86400, behavior: ipcidr, format: text, proxy: '♻️ 非港台自动'}
 
 rule-providers:
   r001_synology: {<<: *classical-text, url: 'https://raw.githubusercontent.com/baobeiboboda/Rules/main/Rule/Synology.list'}
@@ -217,7 +217,7 @@ rule-providers:
 proxy-groups:
   - name: '🌐 总模式'
     type: select
-    proxies: ['🚀 手动切换', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', 'DIRECT']
+    proxies: ['🚀 手动切换', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', 'DIRECT']
   - name: '🚀 手动切换'
     type: select
     include-all: true
@@ -225,6 +225,13 @@ proxy-groups:
     type: url-test
     include-all: true
     exclude-filter: '剩余流量|距离下次|套餐到期|官网|重置|IN-HKG|TR-HKG|AU-|CA-|DE-|JP-HKG|TW-HKG|US-HKG'
+    url: 'https://www.gstatic.com/generate_204'
+    interval: 300
+    tolerance: 50
+  - name: '♻️ 非港台自动'
+    type: url-test
+    include-all: true
+    exclude-filter: '剩余流量|距离下次|套餐到期|官网|重置|香港|HK|🇭🇰|台湾|TW|🇹🇼|🏳️‍🌈|IN-HKG|TR-HKG|AU-|CA-|DE-|JP-HKG|TW-HKG|US-HKG'
     url: 'https://www.gstatic.com/generate_204'
     interval: 300
     tolerance: 50
@@ -245,25 +252,25 @@ proxy-groups:
     proxies: ['DIRECT', '🌐 总模式']
   - name: '👨‍💻 ChatGPT'
     type: select
-    proxies: ['🇺🇸 美国节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🏳️‍🌈 台湾节点', '🌍 其他地区', '🌐 总模式', '🚀 手动切换', 'DIRECT']
+    proxies: ['♻️ 非港台自动', '🇺🇸 美国节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🏳️‍🌈 台湾节点', '🌍 其他地区', '🌐 总模式', '🚀 手动切换', 'DIRECT']
   - name: '👨‍💻 Claude'
     type: select
-    proxies: ['🇺🇸 美国节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🏳️‍🌈 台湾节点', '🌍 其他地区', '🌐 总模式', '🚀 手动切换', 'DIRECT']
+    proxies: ['♻️ 非港台自动', '🇺🇸 美国节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🏳️‍🌈 台湾节点', '🌍 其他地区', '🌐 总模式', '🚀 手动切换', 'DIRECT']
   - name: '👨‍💻 Gemini'
     type: select
-    proxies: ['🇺🇸 美国节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🏳️‍🌈 台湾节点', '🌍 其他地区', '🌐 总模式', '🚀 手动切换', 'DIRECT']
+    proxies: ['♻️ 非港台自动', '🇺🇸 美国节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🏳️‍🌈 台湾节点', '🌍 其他地区', '🌐 总模式', '🚀 手动切换', 'DIRECT']
   - name: '🍎 Intelligence'
     type: select
-    proxies: ['🇺🇸 美国节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🏳️‍🌈 台湾节点', '🌍 其他地区', '🌐 总模式', '🚀 手动切换', 'DIRECT']
+    proxies: ['♻️ 非港台自动', '🇺🇸 美国节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🏳️‍🌈 台湾节点', '🌍 其他地区', '🌐 总模式', '🚀 手动切换', 'DIRECT']
   - name: '📀 PrimeVideo'
     type: select
-    proxies: ['🇺🇸 美国节点', '🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+    proxies: ['🇺🇸 美国节点', '🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
   - name: '🎦 HBO'
     type: select
-    proxies: ['🇺🇸 美国节点', '🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+    proxies: ['🇺🇸 美国节点', '🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
   - name: '📼 TVB'
     type: select
-    proxies: ['🇭🇰 香港节点', '🌐 总模式', '♻️ 自动选择', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+    proxies: ['🇭🇰 香港节点', '🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
   - name: '📺 巴哈姆特'
     type: select
     proxies: ['🏳️‍🌈 台湾节点', '🌐 总模式', '🚀 手动切换', 'DIRECT']
@@ -272,43 +279,43 @@ proxy-groups:
     proxies: ['DIRECT', '🏳️‍🌈 台湾节点', '🇭🇰 香港节点']
   - name: '📹 YouTube'
     type: select
-    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+    proxies: ['🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
   - name: '🎥 奈飞视频'
     type: select
-    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+    proxies: ['🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
   - name: '🎥 Disney'
     type: select
-    proxies: ['🌐 总模式', '♻️ 自动选择', '🇺🇸 美国节点', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+    proxies: ['🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇺🇸 美国节点', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
   - name: '🎵 TikTok'
     type: select
-    proxies: ['🇺🇸 美国节点', '🇯🇵 日本节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🌍 其他地区', '🌐 总模式', '🚀 手动切换', 'DIRECT']
+    proxies: ['♻️ 非港台自动', '🇺🇸 美国节点', '🇯🇵 日本节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🌍 其他地区', '🌐 总模式', '🚀 手动切换', 'DIRECT']
   - name: '👨‍💻 Github'
     type: select
-    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+    proxies: ['🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
   - name: '📲 电报消息'
     type: select
-    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+    proxies: ['🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
   - name: '💵 TruthSocial'
     type: select
-    proxies: ['🌐 总模式', '♻️ 自动选择', '🇺🇸 美国节点', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+    proxies: ['🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇺🇸 美国节点', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
   - name: '🕹️ Nintendo'
     type: select
-    proxies: ['DIRECT', '🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
+    proxies: ['DIRECT', '🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
   - name: '🎮 Epic'
     type: select
-    proxies: ['DIRECT', '🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
+    proxies: ['DIRECT', '🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
   - name: '🎮 Riot'
     type: select
-    proxies: ['DIRECT', '🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
+    proxies: ['DIRECT', '🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
   - name: '🎮 Steam'
     type: select
-    proxies: ['DIRECT', '🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
+    proxies: ['DIRECT', '🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
   - name: '🎮 Blizzard'
     type: select
-    proxies: ['DIRECT', '🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
+    proxies: ['DIRECT', '🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
   - name: '⏬ PTVPN'
     type: select
-    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+    proxies: ['🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
   - name: '⏬ PT下载'
     type: select
     proxies: ['DIRECT', '🌐 总模式', '🚀 手动切换']
@@ -317,28 +324,28 @@ proxy-groups:
     proxies: ['DIRECT', '🌐 总模式', '🚀 手动切换']
   - name: '🍎 苹果服务'
     type: select
-    proxies: ['🌐 总模式', 'DIRECT', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
+    proxies: ['🌐 总模式', 'DIRECT', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
   - name: 'Ⓜ️ 微软服务'
     type: select
-    proxies: ['🌐 总模式', 'DIRECT', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
+    proxies: ['🌐 总模式', 'DIRECT', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换']
   - name: '📢 谷歌服务'
     type: select
-    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+    proxies: ['🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
   - name: '🌍 国外媒体'
     type: select
-    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+    proxies: ['🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
   - name: '🏎️ cloudflare'
     type: select
-    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+    proxies: ['🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
   - name: '🚀 全球网站'
     type: select
-    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+    proxies: ['🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
   - name: '🇯🇵 日本网站'
     type: select
     proxies: ['🇯🇵 日本节点', '🌐 总模式', '🚀 手动切换', 'DIRECT']
   - name: '🐟 漏网之鱼'
     type: select
-    proxies: ['🌐 总模式', '♻️ 自动选择', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+    proxies: ['🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
   - name: '🇭🇰 香港节点'
     type: url-test
     include-all: true
@@ -385,6 +392,7 @@ proxy-groups:
 rules:
   - 'RULE-SET,r001_synology,🎯 国内流量'
   - 'RULE-SET,r002_proxy,🚀 全球网站'
+  - 'DOMAIN,magicrule.pages.dev,♻️ 非港台自动'
   - 'RULE-SET,r003_ptwithvpn,⏬ PTVPN'
   - 'RULE-SET,r004_ptwithdirect,🎯 国内流量'
   - 'RULE-SET,r005_btdownload,⏬ PT下载'
