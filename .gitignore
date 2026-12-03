@@ -11,6 +11,9 @@
 __pycache__/
 *.py[cod]
 
+# OpenWrt packages
+*.ipk
+
 # Sub-Store 敏感数据与运行产物（绝对不要提交到公开仓库）
 sub-store/.env
 sub-store/data/

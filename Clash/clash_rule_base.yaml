@@ -54,8 +54,6 @@ dns:
 
   # 解析下面那些 DNS 服务器自身的域名(如 dns.google)用。只能填纯 IP。
   default-nameserver:
-    - 202.96.69.38
-    - 202.96.64.68
     - 223.5.5.5
     - 119.29.29.29
 
@@ -73,16 +71,23 @@ dns:
   # 想要更确定的行为(不依赖投毒被识别),就把明文那 6 条删掉只留 DoH,
   # 代价是国内 CDN 精度下降。当前选择是优先保国内速度。
   nameserver:
-    # 明文组 —— ISP DNS 排最前,它通常最近、对自家 CDN 定位最准
-    - 202.96.69.38
-    - 202.96.64.68
-    - 223.5.5.5
-    - 119.29.29.29
-    - 119.28.28.28
-    - 114.114.114.114
-    # 加密组 —— 明文全部不可用时的保底(正常情况抢不过上面)
-    - https://dns.alidns.com/dns-query
-    - https://doh.pub/dns-query
+    # 精简为 2 个国内公共 DNS，支持 UDP/TCP 53，强制 #DIRECT 直连
+    - 223.5.5.5#DIRECT
+    - 119.29.29.29#DIRECT
+
+  # 分流 DNS 策略：
+  #   - 机场订阅域名直连国内 DNS（打破 proxy-providers 冷启动死锁）
+  #   - 国内域名直接走国内 #DIRECT，海外域名直接走国外 DoH #♻️ 自动选择
+  nameserver-policy:
+    'tvm.xa5z.org':
+      - 223.5.5.5#DIRECT
+      - 119.29.29.29#DIRECT
+    'geosite:cn':
+      - 223.5.5.5#DIRECT
+      - 119.29.29.29#DIRECT
+    'geosite:geolocation-!cn':
+      - https://1.1.1.1/dns-query#♻️ 自动选择
+      - https://dns.google/dns-query#♻️ 自动选择
 
   # 专门解析机场节点域名,走国内直连,打断「要连节点得先解析节点」的死锁。
   # respect-rules 开启后这一项是【必须】的,否则启动死锁。
@@ -100,21 +105,10 @@ dns:
   # 不经过防火墙,因此不受「排除自身流量」影响。
   respect-rules: true
 
-  # 国外域名的可信上游 —— 采用 2026-07-26 实测能通的那套。
-  #
-  # 全部是 DoH(443)。原来的 tls://dns.google:853 / tls://1.0.0.1:853 实测
-  # 完全连不通(直连 5s 超时),导致国外域名【一个都解析不出来】:
-  # 853 是 DoT 专用端口、特征明显,国内被针对;443 混在普通 HTTPS 里过得去。
-  #
-  # 这些连接靠上面的 respect-rules: true 经代理出去。日本的几个上游延迟低,
-  # 走日本节点时很快。
+  # 精简为 2 个纯净高速国外 DoH，统一走 #♻️ 自动选择，兜底未命中 nameserver-policy 的海外域名
   fallback:
-    - https://dns.cloudflare.com/dns-query
-    # ↑ 是域名,需要先由 default-nameserver(明文国内 DNS)解析,这一步本身
-    # 可能被投毒。下面这条是同一家的纯 IP 形式,不依赖 bootstrap,作为冗余。
-    - https://1.1.1.1/dns-query
-    - https://dns.google/dns-query
-    - https://public.dns.iij.jp/dns-query
+    - https://1.1.1.1/dns-query#♻️ 自动选择
+    - https://dns.google/dns-query#♻️ 自动选择
 
   # 判定逻辑:nameserver 的结果若是 CN IP 就直接用(国内站,国内 DNS 权威);
   # 若不是 CN IP,认为国内 DNS 可能污染或不合适,改用 fallback 的结果。

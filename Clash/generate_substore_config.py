@@ -177,7 +177,7 @@ def parse_groups(lines: list[str]) -> list[dict[str, object]]:
 
         if group_type == "select":
             if args == [".*"]:
-                group["include-all-proxies"] = True
+                group["include-all"] = True
             else:
                 group["proxies"] = [arg[2:] if arg.startswith("[]") else arg for arg in args]
         elif group_type in {"url-test", "fallback", "load-balance"}:
@@ -185,7 +185,7 @@ def parse_groups(lines: list[str]) -> list[dict[str, object]]:
                 raise ValueError(f"Invalid {group_type} group: {line}")
             pattern, url, timing = args
             timing_fields = timing.split(",")
-            group["include-all-proxies"] = True
+            group["include-all"] = True
             exclude_filter = extract_exclude_filter(pattern)
             if exclude_filter is not None:
                 group["exclude-filter"] = exclude_filter
@@ -207,8 +207,8 @@ def render_group(group: dict[str, object]) -> list[str]:
     if "proxies" in group:
         proxies = ", ".join(yaml_string(str(item)) for item in group["proxies"])
         result.append(f"    proxies: [{proxies}]")
-    if group.get("include-all-proxies"):
-        result.append("    include-all-proxies: true")
+    if group.get("include-all"):
+        result.append("    include-all: true")
     for key in ("filter", "exclude-filter", "url"):
         if key in group:
             result.append(f"    {key}: {yaml_string(str(group[key]))}")
@@ -243,7 +243,7 @@ def validate(providers: list[dict[str, str]], rules: list[str], groups: list[dic
         raise ValueError(f"References to missing proxy groups: {sorted(missing)}")
 
 
-def generate(ini_path: Path, base_path: Path) -> str:
+def generate(ini_path: Path, base_path: Path, provider_url: str) -> str:
     raw_lines = ini_path.read_text(encoding="utf-8").splitlines()
     active_lines = [line.strip() for line in raw_lines if line.strip() and not line.lstrip().startswith(";")]
     providers, rules = parse_rules(active_lines)
@@ -253,11 +253,25 @@ def generate(ini_path: Path, base_path: Path) -> str:
     base = base_path.read_text(encoding="utf-8").rstrip()
     output = [
         "# Generated from Kenco_Online_Full_Without_Back_Home.ini.",
-        "# Sub-Store usage: Files -> Mihomo config -> source subscription/collection",
-        "# -> apply this file as an override. Do not add a proxies key here.",
+        "# OpenClash / Mihomo usage: replace YOUR_CLASH_SUBSCRIPTION_URL under",
+        "# proxy-providers with your Clash/Mihomo (or Sub-Store) subscription URL.",
         "# Regenerate with: python3 Clash/generate_substore_config.py",
         "",
         base,
+        "",
+        "# 订阅节点自动拉取与后台热更新（类似 Surge 的 policy-path，不断网）",
+        "proxy-providers:",
+        "  Boslife:",
+        "    type: http",
+        f"    url: {yaml_string(provider_url)}",
+        "    path: ./proxy_providers/boslife.yaml",
+        "    interval: 3600",
+        "    proxy: DIRECT",
+        "    exclude-filter: '剩余流量|距离下次|套餐到期|官网|重置'",
+        "    health-check:",
+        "      enable: true",
+        "      url: 'https://www.gstatic.com/generate_204'",
+        "      interval: 300",
         "",
         "# Reusable YAML anchors for remote rule providers.",
         "rule-anchor:",
@@ -294,9 +308,10 @@ def main() -> None:
     parser.add_argument("--ini", type=Path, default=DEFAULT_INI)
     parser.add_argument("--base", type=Path, default=DEFAULT_BASE)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--provider-url", default="YOUR_CLASH_SUBSCRIPTION_URL")
     args = parser.parse_args()
 
-    content = generate(args.ini, args.base)
+    content = generate(args.ini, args.base, args.provider_url)
     args.output.write_text(content, encoding="utf-8")
     print(f"Generated {args.output}")
 
