@@ -112,4 +112,4 @@ docker compose up -d --build
 - **每日错峰刷新**：默认每天北京时间 `08:20`（UTC `00:20`，CF 每日额度重置后）全量刷新上游规则。
 - **缓存兜底防损坏**：逐条校验文件非空与非错误页，单条上游异常时自动沿用本地上次成功的缓存，绝不把残缺规则推到线上。
 
-详细部署说明见 [rule-sync/README.md](rule-sync/README.md)。
+详细部署说明见 [rule-sync/README.zh-CN.md](rule-sync/README.zh-CN.md)。

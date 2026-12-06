@@ -14,14 +14,6 @@ __pycache__/
 # OpenWrt packages
 *.ipk
 
-# Sub-Store 敏感数据与运行产物（绝对不要提交到公开仓库）
-sub-store/.env
-sub-store/data/
-sub-store/*.yaml
-sub-store/*.yml
-!sub-store/compose.yaml
-!sub-store/compose.yml
-
 # Rule-Sync 敏感配置与缓存产物（不进 Git）
 rule-sync/.env
 rule-sync/data/
