@@ -1,0 +1,64 @@
+name: Sync Rules to Cloudflare Pages
+
+on:
+  schedule:
+    # 每天 UTC 00:20（北京时间 08:20），在 CF UTC 00:00 额度刚重置后错峰同步
+    - cron: "20 0 * * *"
+  push:
+    branches:
+      - main
+    paths:
+      - "Rule/**"
+      - "Clash/Kenco_Online_Full_Without_Back_Home.ini"
+      - "Clash/clash_rule_base.yaml"
+      - "Surge5/surge_base.conf"
+      - "Surge5/Kenco_Surge_Rules.conf"
+      - "build.py"
+      - "rule-sync/sync.py"
+      - ".github/workflows/sync-rules.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: sync-rules-cf-pages
+  cancel-in-progress: false
+
+jobs:
+  sync-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore last known good rule cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            rule-sync/data/cache
+            rule-sync/data/cache_meta.json
+          key: rule-sync-cache-${{ github.run_id }}
+          restore-keys: |
+            rule-sync-cache-
+
+      - name: Build Clash & Surge configs from source
+        run: python3 build.py
+
+      - name: Fetch and validate all rules
+        env:
+          REQUEST_DELAY_MIN: "0.1"
+          REQUEST_DELAY_MAX: "0.3"
+          FAIL_ON_MISSING: "true"
+        run: python3 rule-sync/sync.py --no-deploy
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CF_API_TOKEN }}
+          accountId: ${{ secrets.CF_ACCOUNT_ID }}
+          command: pages deploy rule-sync/data/dist --project-name=${{ secrets.CF_PAGES_PROJECT }} --branch=main --commit-dirty=true

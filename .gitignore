@@ -21,3 +21,13 @@ sub-store/*.yaml
 sub-store/*.yml
 !sub-store/compose.yaml
 !sub-store/compose.yml
+
+# Rule-Sync 敏感配置与缓存产物（不进 Git）
+rule-sync/.env
+rule-sync/data/
+
+# 构建产物（由 python3 build.py / rule-sync/sync.py 生成，不进 Git）
+Clash/*.substore.yaml
+Clash/*.cf.yaml
+Surge5/Kenco_Surge_SubStore.conf
+Surge5/*.cf.conf

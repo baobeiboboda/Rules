@@ -1,14 +1,28 @@
 #!/usr/bin/env python3
-"""Generate a Sub-Store Mihomo override from a subconverter INI file.
+"""Unified config builder for Clash (Mihomo/OpenClash) and Surge 5.
 
-The generated YAML deliberately omits ``proxies``. In Sub-Store, create a
-Mihomo configuration whose source is a subscription/collection, then apply
-the generated file as an override. Sub-Store supplies the proxies.
+Source files (tracked in Git):
+    Clash/clash_rule_base.yaml
+    Clash/Kenco_Online_Full_Without_Back_Home.ini
+    Surge5/surge_base.conf
+    Surge5/Kenco_Surge_Rules.conf
+
+Generated outputs (ignored by Git):
+    Clash/Kenco_Online_Full_Without_Back_Home.substore.yaml
+    Surge5/Kenco_Surge_SubStore.conf
+
+Usage:
+    python3 build.py                                  # Build both Clash & Surge
+    python3 build.py clash                            # Build Clash only
+    python3 build.py surge                            # Build Surge only
+    python3 build.py --clash-url https://...          # Inject Clash subscription URL
+    python3 build.py --surge-url https://...          # Inject Surge policy-path URL
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import re
 from collections import Counter
 from pathlib import Path
@@ -16,10 +30,32 @@ from urllib.parse import urlparse
 
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_INI = ROOT / "Kenco_Online_Full_Without_Back_Home.ini"
-DEFAULT_BASE = ROOT / "clash_rule_base.yaml"
-DEFAULT_OUTPUT = ROOT / "Kenco_Online_Full_Without_Back_Home.substore.yaml"
 
+DEFAULT_CLASH_INI = ROOT / "Clash/Kenco_Online_Full_Without_Back_Home.ini"
+DEFAULT_CLASH_BASE = ROOT / "Clash/clash_rule_base.yaml"
+DEFAULT_CLASH_OUTPUT = ROOT / "Clash/Kenco_Online_Full_Without_Back_Home.substore.yaml"
+
+DEFAULT_SURGE_BASE = ROOT / "Surge5/surge_base.conf"
+DEFAULT_SURGE_RULES = ROOT / "Surge5/Kenco_Surge_Rules.conf"
+DEFAULT_SURGE_OUTPUT = ROOT / "Surge5/Kenco_Surge_SubStore.conf"
+
+SURGE_SECTION_ORDER = (
+    "[General]",
+    "[Proxy]",
+    "[Proxy Group]",
+    "[Rule]",
+    "[Host]",
+    "[SSID Setting]",
+    "[URL Rewrite]",
+    "[Header Rewrite]",
+    "[Script]",
+    "[MITM]",
+)
+
+
+# ---------------------------------------------------------------------------
+# Clash / Mihomo builder
+# ---------------------------------------------------------------------------
 
 def yaml_string(value: str) -> str:
     """Return a YAML-safe, single-quoted scalar."""
@@ -41,8 +77,6 @@ def provider_format(source: str) -> tuple[str, str, str]:
             explicit_behavior = True
             break
 
-    # GitHub's /blob/ URL serves an HTML page. Rule providers need the raw
-    # file, so normalize accidental web-page links during conversion.
     github_blob = re.fullmatch(
         r"https://github\.com/([^/]+)/([^/]+)/blob/([^/]+)/(.*)", source
     )
@@ -85,7 +119,7 @@ def provider_name(index: int, url: str, used: Counter[str]) -> str:
     return f"r{index:03d}_{stem}{suffix}"
 
 
-def parse_rules(lines: list[str]) -> tuple[list[dict[str, str]], list[str]]:
+def parse_clash_rules(lines: list[str]) -> tuple[list[dict[str, str]], list[str]]:
     providers: list[dict[str, str]] = []
     rules: list[str] = []
     seen_inline_rules: set[str] = set()
@@ -132,12 +166,6 @@ def parse_rules(lines: list[str]) -> tuple[list[dict[str, str]], list[str]]:
 
 
 def expand_renamed_filter(name: str, pattern: str) -> str:
-    """Keep region groups working even when Sub-Store does not rename nodes.
-
-    subconverter first adds a flag and then evaluates the group regex. A YAML
-    override cannot rename injected proxies, so include the original prefix as
-    an equivalent alternative for legacy emoji-prefixed region regexes.
-    """
     original_prefix = {
         "🇯🇵 日本节点": "^日本",
         "🇰🇷 韩国节点": "^韩国",
@@ -155,7 +183,6 @@ def expand_renamed_filter(name: str, pattern: str) -> str:
 
 
 def extract_exclude_filter(pattern: str) -> str | None:
-    """Convert subconverter's ^(?!(...)).* negative lookahead to Mihomo exclude-filter."""
     match = re.fullmatch(r"\^\(\?!\((.+)\)\)\.\*", pattern)
     if not match:
         return None
@@ -163,7 +190,7 @@ def extract_exclude_filter(pattern: str) -> str | None:
     return "|".join(parts)
 
 
-def parse_groups(lines: list[str]) -> list[dict[str, object]]:
+def parse_clash_groups(lines: list[str]) -> list[dict[str, object]]:
     groups: list[dict[str, object]] = []
     for line in lines:
         if not line.startswith("custom_proxy_group="):
@@ -202,7 +229,7 @@ def parse_groups(lines: list[str]) -> list[dict[str, object]]:
     return groups
 
 
-def render_group(group: dict[str, object]) -> list[str]:
+def render_clash_group(group: dict[str, object]) -> list[str]:
     result = [f"  - name: {yaml_string(str(group['name']))}", f"    type: {group['type']}"]
     if "proxies" in group:
         proxies = ", ".join(yaml_string(str(item)) for item in group["proxies"])
@@ -218,11 +245,13 @@ def render_group(group: dict[str, object]) -> list[str]:
     return result
 
 
-def validate(providers: list[dict[str, str]], rules: list[str], groups: list[dict[str, object]]) -> None:
+def validate_clash(
+    providers: list[dict[str, str]], rules: list[str], groups: list[dict[str, object]]
+) -> None:
     group_names = [str(group["name"]) for group in groups]
     duplicates = sorted(name for name, count in Counter(group_names).items() if count > 1)
     if duplicates:
-        raise ValueError(f"Duplicate proxy groups: {duplicates}")
+        raise ValueError(f"Duplicate Clash proxy groups: {duplicates}")
 
     builtins = {"DIRECT", "REJECT", "REJECT-DROP", "PASS", "COMPATIBLE"}
     available = set(group_names) | builtins
@@ -240,22 +269,21 @@ def validate(providers: list[dict[str, str]], rules: list[str], groups: list[dic
         if policy not in available:
             missing.add(policy)
     if missing:
-        raise ValueError(f"References to missing proxy groups: {sorted(missing)}")
+        raise ValueError(f"Clash references missing proxy groups: {sorted(missing)}")
 
 
-def generate(ini_path: Path, base_path: Path, provider_url: str) -> str:
+def build_clash(ini_path: Path, base_path: Path, output_path: Path, provider_url: str) -> None:
     raw_lines = ini_path.read_text(encoding="utf-8").splitlines()
     active_lines = [line.strip() for line in raw_lines if line.strip() and not line.lstrip().startswith(";")]
-    providers, rules = parse_rules(active_lines)
-    groups = parse_groups(active_lines)
-    validate(providers, rules, groups)
+    providers, rules = parse_clash_rules(active_lines)
+    groups = parse_clash_groups(active_lines)
+    validate_clash(providers, rules, groups)
 
     base = base_path.read_text(encoding="utf-8").rstrip()
     output = [
-        "# Generated from Kenco_Online_Full_Without_Back_Home.ini.",
-        "# OpenClash / Mihomo usage: replace YOUR_CLASH_SUBSCRIPTION_URL under",
-        "# proxy-providers with your Clash/Mihomo (or Sub-Store) subscription URL.",
-        "# Regenerate with: python3 Clash/generate_substore_config.py",
+        f"# Generated from {ini_path.name} + {base_path.name} via build.py.",
+        "# OpenClash / Mihomo usage: pass --clash-url or replace YOUR_CLASH_SUBSCRIPTION_URL.",
+        "# Regenerate with: python3 build.py clash",
         "",
         base,
         "",
@@ -295,25 +323,128 @@ def generate(ini_path: Path, base_path: Path, provider_url: str) -> str:
 
     output.extend(["", "proxy-groups:"])
     for group in groups:
-        output.extend(render_group(group))
+        output.extend(render_clash_group(group))
 
     output.extend(["", "rules:"])
     output.extend(f"  - {yaml_string(rule)}" for rule in rules)
     output.append("")
-    return "\n".join(output)
 
+    output_path.write_text("\n".join(output), encoding="utf-8")
+    print(f"[Clash] Generated {output_path} ({len(providers)} providers, {len(groups)} groups)")
+
+
+# ---------------------------------------------------------------------------
+# Surge 5 builder
+# ---------------------------------------------------------------------------
+
+def parse_surge_sections(text: str) -> dict[str, list[str]]:
+    sections: dict[str, list[str]] = {}
+    current: str | None = None
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            current = stripped
+            sections.setdefault(current, [])
+            continue
+        if current is not None:
+            sections[current].append(line)
+    # Trim trailing blank lines inside each section
+    for key, lines in sections.items():
+        while lines and not lines[-1].strip():
+            lines.pop()
+    return sections
+
+
+def validate_surge(sections: dict[str, list[str]]) -> tuple[int, int]:
+    group_names: list[str] = []
+    for line in sections.get("[Proxy Group]", []):
+        s = line.strip()
+        if not s or s.startswith("#") or "=" not in s:
+            continue
+        group_names.append(s.split("=", 1)[0].strip())
+
+    duplicates = sorted(name for name, count in Counter(group_names).items() if count > 1)
+    if duplicates:
+        raise ValueError(f"Duplicate Surge proxy groups: {duplicates}")
+
+    builtins = {"DIRECT", "REJECT", "REJECT-TINYGIF", "REJECT-NO-DROP", "REJECT-DROP"}
+    available = set(group_names) | builtins
+    rule_count = 0
+    missing: set[str] = set()
+    for line in sections.get("[Rule]", []):
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        rule_count += 1
+        parts = [p.strip() for p in s.split(",")]
+        if parts[0] == "FINAL" and len(parts) >= 2:
+            policy = parts[1]
+        elif len(parts) >= 3:
+            policy = parts[2]
+        else:
+            continue
+        if policy not in available:
+            missing.add(policy)
+
+    if missing:
+        raise ValueError(f"Surge rules reference missing proxy groups: {sorted(missing)}")
+
+    return len(group_names), rule_count
+
+
+def build_surge(base_path: Path, rules_path: Path, output_path: Path, surge_url: str) -> None:
+    merged: dict[str, list[str]] = {}
+    for src in (base_path, rules_path):
+        for sec, lines in parse_surge_sections(src.read_text(encoding="utf-8")).items():
+            merged[sec] = lines
+
+    group_count, rule_count = validate_surge(merged)
+
+    ordered_keys = [k for k in SURGE_SECTION_ORDER if k in merged]
+    ordered_keys.extend(k for k in merged if k not in ordered_keys)
+
+    blocks: list[str] = []
+    for key in ordered_keys:
+        body = "\n".join(merged[key])
+        blocks.append(f"{key}\n{body}" if body else key)
+
+    content = "\n\n".join(blocks) + "\n"
+    if surge_url and surge_url != "YOUR_SUBSTORE_SURGE_URL":
+        content = content.replace("YOUR_SUBSTORE_SURGE_URL", surge_url)
+
+    output_path.write_text(content, encoding="utf-8")
+    print(f"[Surge] Generated {output_path} ({rule_count} rules, {group_count} groups)")
+
+
+# ---------------------------------------------------------------------------
+# CLI entrypoint
+# ---------------------------------------------------------------------------
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--ini", type=Path, default=DEFAULT_INI)
-    parser.add_argument("--base", type=Path, default=DEFAULT_BASE)
-    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--provider-url", default="YOUR_CLASH_SUBSCRIPTION_URL")
+    parser = argparse.ArgumentParser(description="Build Clash & Surge configs from source templates.")
+    parser.add_argument(
+        "target",
+        nargs="?",
+        choices=("all", "clash", "surge"),
+        default="all",
+        help="Which target to build (default: all).",
+    )
+    parser.add_argument(
+        "--clash-url",
+        default=os.environ.get("CLASH_PROVIDER_URL", "YOUR_CLASH_SUBSCRIPTION_URL"),
+        help="Clash proxy-provider subscription URL.",
+    )
+    parser.add_argument(
+        "--surge-url",
+        default=os.environ.get("SURGE_POLICY_PATH", "YOUR_SUBSTORE_SURGE_URL"),
+        help="Surge policy-path subscription URL.",
+    )
     args = parser.parse_args()
 
-    content = generate(args.ini, args.base, args.provider_url)
-    args.output.write_text(content, encoding="utf-8")
-    print(f"Generated {args.output}")
+    if args.target in ("all", "clash"):
+        build_clash(DEFAULT_CLASH_INI, DEFAULT_CLASH_BASE, DEFAULT_CLASH_OUTPUT, args.clash_url)
+    if args.target in ("all", "surge"):
+        build_surge(DEFAULT_SURGE_BASE, DEFAULT_SURGE_RULES, DEFAULT_SURGE_OUTPUT, args.surge_url)
 
 
 if __name__ == "__main__":
