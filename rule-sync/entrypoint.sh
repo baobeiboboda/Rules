@@ -2,7 +2,7 @@
 set -eu
 
 # Persist container env vars so Alpine crond jobs can read them
-env | grep -E '^(CF_|CLOUDFLARE_|CONFIG_SECRET_PATH|DATA_DIR|REPO_URL|REPO_BRANCH|REQUEST_|FAIL_ON_MISSING|CLASH_PROVIDER_URL|SURGE_POLICY_PATH|HTTP_PROXY|HTTPS_PROXY|NO_PROXY|http_proxy|https_proxy|no_proxy|TZ)=' > /tmp/sync.env || true
+env | grep -E '^(CF_|CLOUDFLARE_|CONFIG_SECRET_PATH|DATA_DIR|REPO_URL|REPO_BRANCH|REQUEST_|FAIL_ON_MISSING|CLASH_PROVIDER_URL|SURGE_POLICY_PATH|SURGE_HOMEPROXY|HTTP_PROXY|HTTPS_PROXY|NO_PROXY|http_proxy|https_proxy|no_proxy|TZ)=' > /tmp/sync.env || true
 
 # Install /usr/local/bin/sync-now (pull latest repo -> build configs -> sync rules -> deploy CF Pages)
 cat <<'EOF' > /usr/local/bin/sync-now

@@ -357,7 +357,50 @@ def parse_surge_sections(text: str) -> dict[str, list[str]]:
     return sections
 
 
+def apply_surge_homeproxy(sections: dict[str, list[str]], homeproxy_spec: str) -> None:
+    """Configure HomeProxy from a standalone subscription URL or a single Surge [Proxy] node line."""
+    spec = homeproxy_spec.strip()
+    if not spec:
+        return
+
+    if spec.startswith(("http://", "https://")):
+        # Standalone subscription URL -> use policy-path directly on HomeProxy group
+        if "[Proxy Group]" in sections:
+            updated: list[str] = []
+            for line in sections["[Proxy Group]"]:
+                if line.strip().startswith("HomeProxy"):
+                    updated.append(
+                        f"HomeProxy = select, policy-path={spec}, update-interval=86400, hidden=1"
+                    )
+                else:
+                    updated.append(line)
+            sections["[Proxy Group]"] = updated
+        return
+
+    # Single Surge proxy node definition -> put into [Proxy] and remove redundant [Proxy Group]
+    proxy_line = spec if "=" in spec.split(",", 1)[0] else f"HomeProxy = {spec}"
+    proxy_name = proxy_line.split("=", 1)[0].strip()
+    sections.setdefault("[Proxy]", []).append(proxy_line)
+    if "[Proxy Group]" in sections:
+        updated = []
+        for line in sections["[Proxy Group]"]:
+            if line.strip().startswith("HomeProxy"):
+                if proxy_name != "HomeProxy":
+                    updated.append(f"HomeProxy = select, {proxy_name}, hidden=1")
+                # If proxy_name == "HomeProxy", [Proxy] itself provides the policy name directly.
+                continue
+            updated.append(line)
+        sections["[Proxy Group]"] = updated
+
+
 def validate_surge(sections: dict[str, list[str]]) -> tuple[int, int]:
+    proxy_names: list[str] = []
+    for line in sections.get("[Proxy]", []):
+        s = line.strip()
+        if not s or s.startswith("#") or "=" not in s:
+            continue
+        proxy_names.append(s.split("=", 1)[0].strip())
+
     group_names: list[str] = []
     for line in sections.get("[Proxy Group]", []):
         s = line.strip()
@@ -370,7 +413,7 @@ def validate_surge(sections: dict[str, list[str]]) -> tuple[int, int]:
         raise ValueError(f"Duplicate Surge proxy groups: {duplicates}")
 
     builtins = {"DIRECT", "REJECT", "REJECT-TINYGIF", "REJECT-NO-DROP", "REJECT-DROP"}
-    available = set(group_names) | builtins
+    available = set(group_names) | set(proxy_names) | builtins
     rule_count = 0
     missing: set[str] = set()
     for line in sections.get("[Rule]", []):
@@ -421,6 +464,7 @@ def build_surge(
     output_path: Path,
     surge_url: str,
     include_homeproxy: bool = True,
+    homeproxy_spec: str = "",
 ) -> None:
     merged: dict[str, list[str]] = {}
     for src in (base_path, rules_path):
@@ -429,6 +473,8 @@ def build_surge(
 
     if not include_homeproxy:
         strip_surge_homeproxy(merged)
+    elif homeproxy_spec:
+        apply_surge_homeproxy(merged, homeproxy_spec)
 
     group_count, rule_count = validate_surge(merged)
 
@@ -466,7 +512,7 @@ def prompt_choice(title: str, options: list[str], default: str = "1") -> str:
         print("输入无效，请重新选择。")
 
 
-def run_interactive() -> tuple[str, str, str, str, bool]:
+def run_interactive() -> tuple[str, str, str, str, bool, str]:
     print("=== Rules 配置生成工具 ===")
 
     t_choice = prompt_choice(
@@ -481,6 +527,7 @@ def run_interactive() -> tuple[str, str, str, str, bool]:
     target = {"1": "all", "2": "clash", "3": "surge"}[t_choice]
 
     include_homeproxy = True
+    homeproxy_spec = ""
     if target in ("all", "surge"):
         hp_choice = prompt_choice(
             "Surge 是否包含 HomeProxy（回家代理）？",
@@ -491,6 +538,9 @@ def run_interactive() -> tuple[str, str, str, str, bool]:
             default="1",
         )
         include_homeproxy = hp_choice == "2"
+        if include_homeproxy:
+            print("  可选：输入 HomeProxy 独立订阅链接（http/https）或单条 Surge 节点行")
+            homeproxy_spec = input("  HomeProxy 订阅/节点（直接回车默认从主订阅过滤）: ").strip()
 
     env_cf_url = os.environ.get("CF_BASE_URL", "").strip()
     cf_choice = prompt_choice(
@@ -512,7 +562,7 @@ def run_interactive() -> tuple[str, str, str, str, bool]:
 
     clash_url = "YOUR_CLASH_SUBSCRIPTION_URL"
     surge_url = "YOUR_SUBSTORE_SURGE_URL"
-    print("\n可选：填入订阅链接（直接回车跳过，保留占位符）")
+    print("\n可选：填入主订阅链接（直接回车跳过，保留占位符）")
     if target in ("all", "clash"):
         entered = input("  Clash 订阅链接: ").strip()
         if entered:
@@ -523,7 +573,7 @@ def run_interactive() -> tuple[str, str, str, str, bool]:
             surge_url = entered
 
     print()
-    return target, clash_url, surge_url, cf_base_url, include_homeproxy
+    return target, clash_url, surge_url, cf_base_url, include_homeproxy, homeproxy_spec
 
 
 def main() -> None:
@@ -555,12 +605,17 @@ def main() -> None:
         action="store_true",
         help="Exclude HomeProxy group and rules from generated Surge config.",
     )
+    parser.add_argument(
+        "--homeproxy",
+        default=os.environ.get("SURGE_HOMEPROXY", ""),
+        help="Standalone Surge HomeProxy subscription URL or single [Proxy] node line.",
+    )
     args = parser.parse_args()
 
     # Interactive menu when invoked with no arguments in a terminal
     if len(sys.argv) == 1 and sys.stdin.isatty():
         try:
-            target, clash_url, surge_url, cf_url, include_homeproxy = run_interactive()
+            target, clash_url, surge_url, cf_url, include_homeproxy, homeproxy_spec = run_interactive()
         except (KeyboardInterrupt, EOFError):
             print("\n已取消。")
             return
@@ -570,6 +625,7 @@ def main() -> None:
         surge_url = args.surge_url
         cf_url = args.cf_url
         include_homeproxy = not args.no_homeproxy
+        homeproxy_spec = args.homeproxy
 
     if target in ("all", "clash"):
         build_clash(DEFAULT_CLASH_INI, DEFAULT_CLASH_BASE, DEFAULT_CLASH_OUTPUT, clash_url)
@@ -580,6 +636,7 @@ def main() -> None:
             DEFAULT_SURGE_OUTPUT,
             surge_url,
             include_homeproxy=include_homeproxy,
+            homeproxy_spec=homeproxy_spec,
         )
 
     if cf_url:
