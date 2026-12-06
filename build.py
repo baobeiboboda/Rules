@@ -24,6 +24,8 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import subprocess
+import sys
 from collections import Counter
 from pathlib import Path
 from urllib.parse import urlparse
@@ -392,11 +394,41 @@ def validate_surge(sections: dict[str, list[str]]) -> tuple[int, int]:
     return len(group_names), rule_count
 
 
-def build_surge(base_path: Path, rules_path: Path, output_path: Path, surge_url: str) -> None:
+def strip_surge_homeproxy(sections: dict[str, list[str]]) -> None:
+    """Remove HomeProxy group and HomeProxy rules when the user does not need back-home proxy."""
+    if "[Proxy Group]" in sections:
+        sections["[Proxy Group]"] = [
+            line
+            for line in sections["[Proxy Group]"]
+            if not line.strip().startswith("HomeProxy")
+        ]
+    if "[Rule]" in sections:
+        cleaned_rules: list[str] = []
+        for line in sections["[Rule]"]:
+            s = line.strip()
+            if "HomeProxy" in s:
+                continue
+            if s.startswith("# ---- 1. 回家与局域网"):
+                cleaned_rules.append("# ---- 1. 局域网（最高优先级）")
+                continue
+            cleaned_rules.append(line)
+        sections["[Rule]"] = cleaned_rules
+
+
+def build_surge(
+    base_path: Path,
+    rules_path: Path,
+    output_path: Path,
+    surge_url: str,
+    include_homeproxy: bool = True,
+) -> None:
     merged: dict[str, list[str]] = {}
     for src in (base_path, rules_path):
         for sec, lines in parse_surge_sections(src.read_text(encoding="utf-8")).items():
             merged[sec] = lines
+
+    if not include_homeproxy:
+        strip_surge_homeproxy(merged)
 
     group_count, rule_count = validate_surge(merged)
 
@@ -413,12 +445,86 @@ def build_surge(base_path: Path, rules_path: Path, output_path: Path, surge_url:
         content = content.replace("YOUR_SUBSTORE_SURGE_URL", surge_url)
 
     output_path.write_text(content, encoding="utf-8")
-    print(f"[Surge] Generated {output_path} ({rule_count} rules, {group_count} groups)")
+    hp_note = "with HomeProxy" if include_homeproxy else "without HomeProxy"
+    print(f"[Surge] Generated {output_path} ({rule_count} rules, {group_count} groups, {hp_note})")
 
 
 # ---------------------------------------------------------------------------
-# CLI entrypoint
+# CLI & interactive menu
 # ---------------------------------------------------------------------------
+
+def prompt_choice(title: str, options: list[str], default: str = "1") -> str:
+    print(f"\n{title}")
+    for idx, label in enumerate(options, start=1):
+        print(f"  {idx}. {label}")
+    valid = {str(i) for i in range(1, len(options) + 1)}
+    while True:
+        raw = input(f"请选择 [{'/'.join(sorted(valid))}] (默认 {default}): ").strip()
+        choice = raw or default
+        if choice in valid:
+            return choice
+        print("输入无效，请重新选择。")
+
+
+def run_interactive() -> tuple[str, str, str, str, bool]:
+    print("=== Rules 配置生成工具 ===")
+
+    t_choice = prompt_choice(
+        "要生成哪一端的配置？",
+        [
+            "Clash + Surge（全部）",
+            "仅 Clash（OpenClash / Mihomo）",
+            "仅 Surge 5（iOS / Mac 通用）",
+        ],
+        default="1",
+    )
+    target = {"1": "all", "2": "clash", "3": "surge"}[t_choice]
+
+    include_homeproxy = True
+    if target in ("all", "surge"):
+        hp_choice = prompt_choice(
+            "Surge 是否包含 HomeProxy（回家代理）？",
+            [
+                "不需要（移除 HomeProxy 策略组与规则）",
+                "需要（保留 HomeProxy 回家分流）",
+            ],
+            default="1",
+        )
+        include_homeproxy = hp_choice == "2"
+
+    env_cf_url = os.environ.get("CF_BASE_URL", "").strip()
+    cf_choice = prompt_choice(
+        "是否将规则源替换为自定义镜像域名（如自建 Cloudflare Pages）？",
+        [
+            "否（使用默认上游规则地址）",
+            "是（额外生成 .cf.yaml / .cf.conf 镜像版配置）",
+        ],
+        default="1",
+    )
+    cf_base_url = ""
+    if cf_choice == "2":
+        hint = f" (直接回车使用环境变量 {env_cf_url})" if env_cf_url else " (例如 https://rules.example.com)"
+        while not cf_base_url:
+            entered = input(f"请输入镜像域名{hint}: ").strip()
+            cf_base_url = entered or env_cf_url
+            if not cf_base_url:
+                print("域名不能为空，请重新输入（或按 Ctrl+C 取消）。")
+
+    clash_url = "YOUR_CLASH_SUBSCRIPTION_URL"
+    surge_url = "YOUR_SUBSTORE_SURGE_URL"
+    print("\n可选：填入订阅链接（直接回车跳过，保留占位符）")
+    if target in ("all", "clash"):
+        entered = input("  Clash 订阅链接: ").strip()
+        if entered:
+            clash_url = entered
+    if target in ("all", "surge"):
+        entered = input("  Surge 订阅链接: ").strip()
+        if entered:
+            surge_url = entered
+
+    print()
+    return target, clash_url, surge_url, cf_base_url, include_homeproxy
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build Clash & Surge configs from source templates.")
@@ -426,8 +532,8 @@ def main() -> None:
         "target",
         nargs="?",
         choices=("all", "clash", "surge"),
-        default="all",
-        help="Which target to build (default: all).",
+        default=None,
+        help="Which target to build (omit in terminal for interactive menu).",
     )
     parser.add_argument(
         "--clash-url",
@@ -439,12 +545,50 @@ def main() -> None:
         default=os.environ.get("SURGE_POLICY_PATH", "YOUR_SUBSTORE_SURGE_URL"),
         help="Surge policy-path subscription URL.",
     )
+    parser.add_argument(
+        "--cf-url",
+        default="",
+        help="Also generate *.cf.yaml / *.cf.conf pointing to this custom mirror base URL.",
+    )
+    parser.add_argument(
+        "--no-homeproxy",
+        action="store_true",
+        help="Exclude HomeProxy group and rules from generated Surge config.",
+    )
     args = parser.parse_args()
 
-    if args.target in ("all", "clash"):
-        build_clash(DEFAULT_CLASH_INI, DEFAULT_CLASH_BASE, DEFAULT_CLASH_OUTPUT, args.clash_url)
-    if args.target in ("all", "surge"):
-        build_surge(DEFAULT_SURGE_BASE, DEFAULT_SURGE_RULES, DEFAULT_SURGE_OUTPUT, args.surge_url)
+    # Interactive menu when invoked with no arguments in a terminal
+    if len(sys.argv) == 1 and sys.stdin.isatty():
+        try:
+            target, clash_url, surge_url, cf_url, include_homeproxy = run_interactive()
+        except (KeyboardInterrupt, EOFError):
+            print("\n已取消。")
+            return
+    else:
+        target = args.target or "all"
+        clash_url = args.clash_url
+        surge_url = args.surge_url
+        cf_url = args.cf_url
+        include_homeproxy = not args.no_homeproxy
+
+    if target in ("all", "clash"):
+        build_clash(DEFAULT_CLASH_INI, DEFAULT_CLASH_BASE, DEFAULT_CLASH_OUTPUT, clash_url)
+    if target in ("all", "surge"):
+        build_surge(
+            DEFAULT_SURGE_BASE,
+            DEFAULT_SURGE_RULES,
+            DEFAULT_SURGE_OUTPUT,
+            surge_url,
+            include_homeproxy=include_homeproxy,
+        )
+
+    if cf_url:
+        sync_script = ROOT / "rule-sync" / "sync.py"
+        if sync_script.exists():
+            subprocess.run(
+                [sys.executable, str(sync_script), "--rewrite-only", "--rewrite-base-url", cf_url],
+                check=True,
+            )
 
 
 if __name__ == "__main__":

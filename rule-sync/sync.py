@@ -499,59 +499,104 @@ def deploy_cf_pages(dist_dir: Path) -> bool:
     return True
 
 
+def render_rewritten_clash(
+    clash_src: Path, clash_items: list[RuleItem], base_url: str
+) -> str:
+    base = base_url.rstrip("/")
+    clash_map = {item.key: item for item in clash_items}
+    out_lines: list[str] = []
+    in_providers = False
+    for line in clash_src.read_text(encoding="utf-8").splitlines():
+        # Relax interval from 86400 -> 259200 (3 days) in rule-anchor
+        if "interval: 86400" in line and "rule-anchor" not in line and "&" in line:
+            line = line.replace("interval: 86400", "interval: 259200")
+        if line.startswith("rule-providers:"):
+            in_providers = True
+            out_lines.append(line)
+            continue
+        if in_providers and line and not line.startswith((" ", "#")):
+            in_providers = False
+        if in_providers:
+            m = CLASH_PROVIDER_RE.match(line)
+            if m and m.group(1) in clash_map:
+                item = clash_map[m.group(1)]
+                new_url = f"{base}/{item.rel_path}"
+                line = line.replace(item.url, new_url, 1)
+                if "path:" not in line:
+                    cache_rel = f"./rule_providers/{Path(item.rel_path).name}"
+                    line = line[:-1] + f", path: '{cache_rel}'}}"
+        out_lines.append(line)
+    return "\n".join(out_lines) + "\n"
+
+
+def render_rewritten_surge(
+    surge_src: Path, surge_items: list[RuleItem], base_url: str, managed_url: str = ""
+) -> str:
+    base = base_url.rstrip("/")
+    surge_url_map = {item.url: f"{base}/{item.rel_path}" for item in surge_items}
+    out_lines: list[str] = []
+    if managed_url:
+        out_lines.append(f"#!MANAGED-CONFIG {managed_url} interval=86400 strict=false")
+        out_lines.append("")
+    for line in surge_src.read_text(encoding="utf-8").splitlines():
+        if line.strip().startswith("#!MANAGED-CONFIG"):
+            continue
+        m = SURGE_RULE_RE.match(line.strip())
+        if m and m.group(2) in surge_url_map:
+            line = f"{m.group(1)},{surge_url_map[m.group(2)]}{m.group(3)}"
+        out_lines.append(line)
+    return "\n".join(out_lines) + "\n"
+
+
 def rewrite_client_configs(
     repo_root: Path,
     clash_items: list[RuleItem],
     surge_items: list[RuleItem],
     base_url: str,
 ) -> None:
-    base = base_url.rstrip("/")
-
-    # 1. Rewrite Clash YAML -> *.cf.yaml (with persistent path + 3-day interval)
     clash_src = repo_root / CLASH_SOURCE_REL
     if clash_src.exists():
-        clash_map = {item.key: item for item in clash_items}
-        out_lines: list[str] = []
-        in_providers = False
-        for line in clash_src.read_text(encoding="utf-8").splitlines():
-            # Relax interval from 86400 -> 259200 (3 days) in rule-anchor
-            if "interval: 86400" in line and "rule-anchor" not in line and "&" in line:
-                line = line.replace("interval: 86400", "interval: 259200")
-            if line.startswith("rule-providers:"):
-                in_providers = True
-                out_lines.append(line)
-                continue
-            if in_providers and line and not line.startswith((" ", "#")):
-                in_providers = False
-            if in_providers:
-                m = CLASH_PROVIDER_RE.match(line)
-                if m and m.group(1) in clash_map:
-                    item = clash_map[m.group(1)]
-                    new_url = f"{base}/{item.rel_path}"
-                    line = line.replace(item.url, new_url, 1)
-                    if "path:" not in line:
-                        cache_rel = f"./rule_providers/{Path(item.rel_path).name}"
-                        line = line[:-1] + f", path: '{cache_rel}'}}"
-            out_lines.append(line)
-
         clash_dst = clash_src.with_name(clash_src.stem + ".cf.yaml")
-        clash_dst.write_text("\n".join(out_lines) + "\n", encoding="utf-8")
+        clash_dst.write_text(render_rewritten_clash(clash_src, clash_items, base_url), encoding="utf-8")
         log("INFO", f"Generated Clash CF config: {clash_dst}")
 
-    # 2. Rewrite Surge conf -> *.cf.conf
     surge_src = repo_root / SURGE_SOURCE_REL
     if surge_src.exists():
-        surge_url_map = {item.url: f"{base}/{item.rel_path}" for item in surge_items}
-        out_lines = []
-        for line in surge_src.read_text(encoding="utf-8").splitlines():
-            m = SURGE_RULE_RE.match(line.strip())
-            if m and m.group(2) in surge_url_map:
-                line = f"{m.group(1)},{surge_url_map[m.group(2)]}{m.group(3)}"
-            out_lines.append(line)
-
         surge_dst = surge_src.with_name(surge_src.stem + ".cf.conf")
-        surge_dst.write_text("\n".join(out_lines) + "\n", encoding="utf-8")
+        surge_dst.write_text(render_rewritten_surge(surge_src, surge_items, base_url), encoding="utf-8")
         log("INFO", f"Generated Surge CF config: {surge_dst}")
+
+
+def publish_hosted_configs(
+    repo_root: Path,
+    dist_dir: Path,
+    clash_items: list[RuleItem],
+    surge_items: list[RuleItem],
+) -> None:
+    """Optionally emit private hosted clash.yaml & surge.conf inside dist/<CONFIG_SECRET_PATH>/."""
+    cf_base_url = os.environ.get("CF_BASE_URL", "").strip().rstrip("/")
+    secret_path = os.environ.get("CONFIG_SECRET_PATH", "").strip().strip("/")
+    if not (cf_base_url and secret_path):
+        return
+
+    out_dir = dist_dir / secret_path
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    clash_src = repo_root / CLASH_SOURCE_REL
+    if clash_src.exists():
+        (out_dir / "clash.yaml").write_text(
+            render_rewritten_clash(clash_src, clash_items, cf_base_url), encoding="utf-8"
+        )
+        log("INFO", "Prepared private hosted Clash config (clash.yaml).")
+
+    surge_src = repo_root / SURGE_SOURCE_REL
+    if surge_src.exists():
+        managed_url = f"{cf_base_url}/{secret_path}/surge.conf"
+        (out_dir / "surge.conf").write_text(
+            render_rewritten_surge(surge_src, surge_items, cf_base_url, managed_url=managed_url),
+            encoding="utf-8",
+        )
+        log("INFO", "Prepared private hosted Surge managed config (surge.conf).")
 
 
 def main() -> int:
@@ -600,6 +645,8 @@ def main() -> int:
     )
     if not ok:
         return 1
+
+    publish_hosted_configs(args.repo_root, dist_dir, clash_items, surge_items)
 
     if args.no_deploy:
         log("INFO", "Skipping Cloudflare Pages deploy (--no-deploy).")
