@@ -86,8 +86,8 @@ dns:
       - 223.5.5.5#DIRECT
       - 119.29.29.29#DIRECT
     'geosite:geolocation-!cn':
-      - https://1.1.1.1/dns-query#♻️ 自动选择
-      - https://dns.google/dns-query#♻️ 自动选择
+      - https://1.1.1.1/dns-query#♻️ 非港台自动
+      - https://dns.google/dns-query#♻️ 非港台自动
 
   # 专门解析机场节点域名,走国内直连,打断「要连节点得先解析节点」的死锁。
   # respect-rules 开启后这一项是【必须】的,否则启动死锁。
@@ -105,10 +105,10 @@ dns:
   # 不经过防火墙,因此不受「排除自身流量」影响。
   respect-rules: true
 
-  # 精简为 2 个纯净高速国外 DoH，统一走 #♻️ 自动选择，兜底未命中 nameserver-policy 的海外域名
+  # 精简为 2 个纯净高速国外 DoH，统一走 #♻️ 非港台自动，避免被不稳定台湾节点拖死 DNS
   fallback:
-    - https://1.1.1.1/dns-query#♻️ 自动选择
-    - https://dns.google/dns-query#♻️ 自动选择
+    - https://1.1.1.1/dns-query#♻️ 非港台自动
+    - https://dns.google/dns-query#♻️ 非港台自动
 
   # 判定逻辑:nameserver 的结果若是 CN IP 就直接用(国内站,国内 DNS 权威);
   # 若不是 CN IP,认为国内 DNS 可能污染或不合适,改用 fallback 的结果。
