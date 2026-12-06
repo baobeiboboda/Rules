@@ -1,60 +1,57 @@
-# Rule Sync（GitHub Actions 定时同步规则并发布到 Cloudflare Pages）
+# Rule Sync（Docker 自动检测 Git 变更 + 定时同步规则到 Cloudflare Pages）
 
-通过 GitHub Actions 云端定时拉取 Clash & Surge 规则库，经完整性校验后直推到你自己的 Cloudflare Pages（**不会向 Git 提交任何外部规则文件，仓库保持干净**）。
+在局域网 Docker 服务器上运行，走你家 OpenClash 出口拉取全部规则（包括屏蔽了云机房 IP 的 `magicrule.pages.dev`），校验通过后直推到你自己的 Cloudflare Pages。
 
 ### 核心特性
-- **零 Git 污染**：所有拉取的规则直接发布到 Cloudflare Pages，不产生任何自动 commit。
-- **海外机房直连**：由 GitHub 官方机房拉取上游规则，不走机场共享出口，彻底规避 429 限流。
-- **自动联动**：每天北京时间早上 `08:20`（UTC `00:20`，CF 每日额度重置后错峰）自动同步；你修改 `Rule/` 或配置文件并 `git push` 时也会自动触发发布。
-- **失败兜底**：通过 `actions/cache` 保留上一次成功缓存；单条上游异常时自动沿用旧缓存，首次缺失则中止发布，线上旧版本永远不受影响。
+- **Git 保持干净**：仓库只存源码 + `build.py`，外部规则和生成产物完全不进 Git。
+- **自动感知 `git push`**：容器每 5 分钟轻量检测一次远端 `main` 分支（几十字节），只要你在 Mac 上改完配置一 `git push`，几分钟内自动拉取最新代码、构建配置、同步全部 92 条规则并发布到 CF。
+- **每日错峰全量刷新**：每天北京时间 `08:20`（CF UTC `00:00` 额度重置后错峰）自动刷新上游规则。
+- **本地持久化兜底**：上游偶发 429 或挂掉时自动沿用 `./data/cache` 中的上一版完整缓存，客户端永远不会更新失败。
 
 ---
 
-## 第一步：在 Cloudflare 准备 3 个值（约 2 分钟）
+## 第一步：在 Docker 服务器上启动
 
-登录 [dash.cloudflare.com](https://dash.cloudflare.com/)：
-
-1. **获取 Account ID**：浏览器地址栏 `dash.cloudflare.com/<这一串就是 Account ID>/...`。
-2. **创建 Pages 项目**：左侧 **Workers & Pages** → **Create** → 切到 **Pages** 标签 → **Use direct upload（Upload assets）** → 填项目名（例如 `my-rules`）→ **Create project**。
-   - *(可选)* 如果你有自定义域名在 CF 上，进项目 **Custom domains** 绑一个子域名（如 `rules.你的域名.com`）。
-3. **创建 API Token**：右上角头像 → **My Profile** → **API Tokens** → **Create Token** → 最底部 **Create Custom Token**：
-   - Permissions 选择：`Account` → `Cloudflare Pages` → `Edit`
-   - 点击生成并复制 Token。
-
----
-
-## 第二步：在 GitHub 仓库填入 Secrets
-
-打开你的 GitHub 仓库 `baobeiboboda/Rules`：
-
-进入 **Settings** → **Secrets and variables** → **Actions** → 点击 **New repository secret**，依次添加这 3 个 Secret：
-
-| Name | Value |
-| :--- | :--- |
-| `CF_API_TOKEN` | 第一步生成的 Cloudflare API Token |
-| `CF_ACCOUNT_ID` | 第一步复制的 Cloudflare Account ID |
-| `CF_PAGES_PROJECT` | 第一步创建的 Pages 项目名（如 `my-rules`） |
-
----
-
-## 第三步：推送并手动触发首次同步
-
-1. 把当前改动 `git push` 到 `main` 分支。
-2. 打开 GitHub 仓库顶部的 **Actions** 标签页 → 左侧选择 **Sync Rules to Cloudflare Pages** → 点 **Run workflow** 手动跑一次。
-3. 大约 30 秒后看到绿勾 ✅，打开 `https://<你的域名或项目>.pages.dev/` 即可看到同步状态页。
-
----
-
-## 第四步：一键生成指向 Cloudflare 的客户端配置
-
-在本地运行下面命令（不会覆盖原配置文件）：
+只需把 `rule-sync/` 目录放到你的 Docker 服务器上（或在服务器上 `git clone` 仓库后进入 `rule-sync/`）：
 
 ```bash
+cd rule-sync
+cp .env.example .env
+# 填入你的 CF_API_TOKEN、CF_ACCOUNT_ID、CF_PAGES_PROJECT
+nano .env
+
+# 构建并启动（默认启动时立刻同步并推送一次）
+docker compose up -d --build
+
+# 查看同步日志
+docker compose logs -f
+```
+
+看到 **`Cloudflare Pages deploy succeeded.`** 后，打开 `https://<你的项目名>.pages.dev/` 即可看到 `Total: 92 | Missing: 0`。
+
+### 常用运维命令
+
+```bash
+# 随时手动立刻触发一次同步与发布
+docker compose exec rule-sync sync-now
+
+# 仅同步校验到本地 ./data/dist，不推 CF（调试用）
+docker compose exec rule-sync sync-now --no-deploy
+```
+
+---
+
+## 第二步：一键生成指向 Cloudflare 的客户端配置
+
+在本地运行一行命令（不会覆盖原文件）：
+
+```bash
+python3 build.py
 python3 rule-sync/sync.py --rewrite-only --rewrite-base-url https://你的域名或项目.pages.dev
 ```
 
 会生成：
-- `Clash/Kenco_Online_Full_Without_Back_Home.substore.cf.yaml`（已自动为每条 `rule-providers` 加上固定 `path` 本地缓存，且刷新间隔放宽到 3 天）
+- `Clash/Kenco_Online_Full_Without_Back_Home.substore.cf.yaml`（自动加上固定 `path` 本地缓存，刷新间隔放宽到 3 天）
 - `Surge5/Kenco_Surge_SubStore.cf.conf`
 
-导入 OpenClash 和 Surge 测试无误即可切换使用。
+导入 OpenClash 和 Surge 即可彻底告别规则库访问超限。

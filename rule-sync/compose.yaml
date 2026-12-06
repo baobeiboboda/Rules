@@ -1,0 +1,10 @@
+services:
+  rule-sync:
+    build: .
+    container_name: rule-sync
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      # 持久化仓库副本、上次成功的规则缓存与最新产物（不进 Git）
+      - ./data:/data
