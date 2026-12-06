@@ -217,10 +217,11 @@ rule-providers:
   r045_globalmedia_domain_mrs_2fd88f988: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/GlobalMedia_domain-mrs_2fd88f988b56e515.mrs'}
   r046_globalmedia_ipcidr_mrs_c48575703: {<<: *ipcidr-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/GlobalMedia_ipcidr-mrs_c48575703b0450c7.mrs'}
   r047_globalmedia_classical_rest_4a756: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/GlobalMedia_classical-rest_4a756ba0f355977d.yaml'}
-  r048_china_domain_mrs_e758d02261cd6db: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/China_domain-mrs_e758d02261cd6dbf.mrs'}
-  r049_china_ipcidr_aa12dd9375fafd7f: {<<: *ipcidr-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/China_ipcidr_aa12dd9375fafd7f.yaml'}
-  r050_china_classical_rest_92992f8fa66: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/China_classical-rest_92992f8fa661a871.yaml'}
-  r051_geolocation_cn: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/geolocation-!cn.mrs'}
+  r048_global_domain_mrs_11fcf4421fdad8: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Global_domain-mrs_11fcf4421fdad82d.mrs'}
+  r049_global_classical_rest_ff140587ab: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Global_classical-rest_ff140587ab5f5248.yaml'}
+  r050_china_domain_mrs_e758d02261cd6db: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/China_domain-mrs_e758d02261cd6dbf.mrs'}
+  r051_china_ipcidr_aa12dd9375fafd7f: {<<: *ipcidr-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/China_ipcidr_aa12dd9375fafd7f.yaml'}
+  r052_china_classical_rest_92992f8fa66: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/China_classical-rest_92992f8fa661a871.yaml'}
 
 proxy-groups:
   - name: '🌐 总模式'
@@ -450,10 +451,11 @@ rules:
   - 'RULE-SET,r045_globalmedia_domain_mrs_2fd88f988,🌍 国外媒体'
   - 'RULE-SET,r046_globalmedia_ipcidr_mrs_c48575703,🌍 国外媒体,no-resolve'
   - 'RULE-SET,r047_globalmedia_classical_rest_4a756,🌍 国外媒体'
-  - 'RULE-SET,r048_china_domain_mrs_e758d02261cd6db,🎯 国内流量'
-  - 'RULE-SET,r049_china_ipcidr_aa12dd9375fafd7f,🎯 国内流量,no-resolve'
-  - 'RULE-SET,r050_china_classical_rest_92992f8fa66,🎯 国内流量'
-  - 'RULE-SET,r051_geolocation_cn,🚀 全球网站'
+  - 'RULE-SET,r048_global_domain_mrs_11fcf4421fdad8,🚀 全球网站'
+  - 'RULE-SET,r049_global_classical_rest_ff140587ab,🚀 全球网站'
+  - 'RULE-SET,r050_china_domain_mrs_e758d02261cd6db,🎯 国内流量'
+  - 'RULE-SET,r051_china_ipcidr_aa12dd9375fafd7f,🎯 国内流量,no-resolve'
+  - 'RULE-SET,r052_china_classical_rest_92992f8fa66,🎯 国内流量'
   - 'GEOIP,CN,🎯 国内流量'
   - 'GEOIP,JP,🇯🇵 日本网站'
   - 'MATCH,🐟 漏网之鱼'
