@@ -200,25 +200,27 @@ rule-providers:
   r028_github_classical_66f5a463ca33f14: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/GitHub_classical_66f5a463ca33f147.yaml'}
   r029_telegram_classical_ec67e1f0a4310: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Telegram_classical_ec67e1f0a43104a8.yaml'}
   r030_truthsocial_no_resolve: {<<: *classical-yaml, url: 'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/TruthSocial/TruthSocial_No_Resolve.yaml'}
-  r031_apple_domain_mrs_7e2479ae82882b8: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Apple_domain-mrs_7e2479ae82882b86.mrs'}
-  r032_apple_ipcidr_mrs_848fc07c2d4b89e: {<<: *ipcidr-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Apple_ipcidr-mrs_848fc07c2d4b89e2.mrs'}
-  r033_apple_classical_rest_b2adb0dcf08: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Apple_classical-rest_b2adb0dcf08c81dc.yaml'}
-  r034_microsoft_domain_mrs_da6a9c1ccda: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Microsoft_domain-mrs_da6a9c1ccdacd1d9.mrs'}
-  r035_microsoft_classical_rest_5b731e8: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Microsoft_classical-rest_5b731e88ceafa945.yaml'}
-  r036_google: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.mrs'}
-  r037_nintendo_domain_mrs_a8a1429d19d0: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Nintendo_domain-mrs_a8a1429d19d051f6.mrs'}
-  r038_epic_domain_mrs_d4b78cc91b3bbcd5: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Epic_domain-mrs_d4b78cc91b3bbcd5.mrs'}
-  r039_riot_domain_mrs_c4d2cc3a77aee598: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Riot_domain-mrs_c4d2cc3a77aee598.mrs'}
-  r040_steam_classical_30f94ece8f1dec40: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Steam_classical_30f94ece8f1dec40.yaml'}
-  r041_blizzard_domain_mrs_01db202407a7: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Blizzard_domain-mrs_01db202407a7a24d.mrs'}
-  r042_privatetracker_classical_4f0a2a8: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/PrivateTracker_classical_4f0a2a800d20fed0.yaml'}
-  r043_globalmedia_domain_mrs_2fd88f988: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/GlobalMedia_domain-mrs_2fd88f988b56e515.mrs'}
-  r044_globalmedia_ipcidr_mrs_c48575703: {<<: *ipcidr-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/GlobalMedia_ipcidr-mrs_c48575703b0450c7.mrs'}
-  r045_globalmedia_classical_rest_4a756: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/GlobalMedia_classical-rest_4a756ba0f355977d.yaml'}
-  r046_china_domain_mrs_e758d02261cd6db: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/China_domain-mrs_e758d02261cd6dbf.mrs'}
-  r047_china_ipcidr_aa12dd9375fafd7f: {<<: *ipcidr-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/China_ipcidr_aa12dd9375fafd7f.yaml'}
-  r048_china_classical_rest_92992f8fa66: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/China_classical-rest_92992f8fa661a871.yaml'}
-  r049_geolocation_cn: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/geolocation-!cn.mrs'}
+  r031_paypal_classical_3d035a8c84b7c30: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/PayPal_classical_3d035a8c84b7c305.yaml'}
+  r032_apple_domain_mrs_7e2479ae82882b8: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Apple_domain-mrs_7e2479ae82882b86.mrs'}
+  r033_apple_ipcidr_mrs_848fc07c2d4b89e: {<<: *ipcidr-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Apple_ipcidr-mrs_848fc07c2d4b89e2.mrs'}
+  r034_apple_classical_rest_b2adb0dcf08: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Apple_classical-rest_b2adb0dcf08c81dc.yaml'}
+  r035_microsoft_domain_mrs_da6a9c1ccda: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Microsoft_domain-mrs_da6a9c1ccdacd1d9.mrs'}
+  r036_microsoft_classical_rest_5b731e8: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Microsoft_classical-rest_5b731e88ceafa945.yaml'}
+  r037_google: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.mrs'}
+  r038_nintendo_domain_mrs_a8a1429d19d0: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Nintendo_domain-mrs_a8a1429d19d051f6.mrs'}
+  r039_epic_domain_mrs_d4b78cc91b3bbcd5: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Epic_domain-mrs_d4b78cc91b3bbcd5.mrs'}
+  r040_riot_domain_mrs_c4d2cc3a77aee598: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Riot_domain-mrs_c4d2cc3a77aee598.mrs'}
+  r041_steam_classical_30f94ece8f1dec40: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Steam_classical_30f94ece8f1dec40.yaml'}
+  r042_blizzard_domain_mrs_01db202407a7: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Blizzard_domain-mrs_01db202407a7a24d.mrs'}
+  r043_amazon_classical_a4826c1f2b90230: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/Amazon_classical_a4826c1f2b902306.yaml'}
+  r044_privatetracker_classical_4f0a2a8: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/PrivateTracker_classical_4f0a2a800d20fed0.yaml'}
+  r045_globalmedia_domain_mrs_2fd88f988: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/GlobalMedia_domain-mrs_2fd88f988b56e515.mrs'}
+  r046_globalmedia_ipcidr_mrs_c48575703: {<<: *ipcidr-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/GlobalMedia_ipcidr-mrs_c48575703b0450c7.mrs'}
+  r047_globalmedia_classical_rest_4a756: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/GlobalMedia_classical-rest_4a756ba0f355977d.yaml'}
+  r048_china_domain_mrs_e758d02261cd6db: {<<: *domain-mrs, url: 'https://magicrule.pages.dev/data/_shared/artifacts/China_domain-mrs_e758d02261cd6dbf.mrs'}
+  r049_china_ipcidr_aa12dd9375fafd7f: {<<: *ipcidr-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/China_ipcidr_aa12dd9375fafd7f.yaml'}
+  r050_china_classical_rest_92992f8fa66: {<<: *classical-yaml, url: 'https://magicrule.pages.dev/data/_shared/artifacts/China_classical-rest_92992f8fa661a871.yaml'}
+  r051_geolocation_cn: {<<: *domain-mrs, url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/geolocation-!cn.mrs'}
 
 proxy-groups:
   - name: '🌐 总模式'
@@ -302,6 +304,12 @@ proxy-groups:
     type: select
     proxies: ['🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🇺🇸 美国节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
   - name: '💵 TruthSocial'
+    type: select
+    proxies: ['🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇺🇸 美国节点', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+  - name: '💳 PayPal'
+    type: select
+    proxies: ['🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇺🇸 美国节点', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
+  - name: '📀 Amazon'
     type: select
     proxies: ['🌐 总模式', '♻️ 自动选择', '♻️ 非港台自动', '🇺🇸 美国节点', '🇭🇰 香港节点', '🏳️‍🌈 台湾节点', '🇸🇬 坡县节点', '🇯🇵 日本节点', '🌍 其他地区', '🚀 手动切换', 'DIRECT']
   - name: '🕹️ Nintendo'
@@ -425,25 +433,27 @@ rules:
   - 'RULE-SET,r028_github_classical_66f5a463ca33f14,👨‍💻 Github'
   - 'RULE-SET,r029_telegram_classical_ec67e1f0a4310,📲 电报消息'
   - 'RULE-SET,r030_truthsocial_no_resolve,💵 TruthSocial'
-  - 'RULE-SET,r031_apple_domain_mrs_7e2479ae82882b8,🍎 苹果服务'
-  - 'RULE-SET,r032_apple_ipcidr_mrs_848fc07c2d4b89e,🍎 苹果服务,no-resolve'
-  - 'RULE-SET,r033_apple_classical_rest_b2adb0dcf08,🍎 苹果服务'
-  - 'RULE-SET,r034_microsoft_domain_mrs_da6a9c1ccda,Ⓜ️ 微软服务'
-  - 'RULE-SET,r035_microsoft_classical_rest_5b731e8,Ⓜ️ 微软服务'
-  - 'RULE-SET,r036_google,📢 谷歌服务'
-  - 'RULE-SET,r037_nintendo_domain_mrs_a8a1429d19d0,🕹️ Nintendo'
-  - 'RULE-SET,r038_epic_domain_mrs_d4b78cc91b3bbcd5,🎮 Epic'
-  - 'RULE-SET,r039_riot_domain_mrs_c4d2cc3a77aee598,🎮 Riot'
-  - 'RULE-SET,r040_steam_classical_30f94ece8f1dec40,🎮 Steam'
-  - 'RULE-SET,r041_blizzard_domain_mrs_01db202407a7,🎮 Blizzard'
-  - 'RULE-SET,r042_privatetracker_classical_4f0a2a8,⏬ 下载服务'
-  - 'RULE-SET,r043_globalmedia_domain_mrs_2fd88f988,🌍 国外媒体'
-  - 'RULE-SET,r044_globalmedia_ipcidr_mrs_c48575703,🌍 国外媒体,no-resolve'
-  - 'RULE-SET,r045_globalmedia_classical_rest_4a756,🌍 国外媒体'
-  - 'RULE-SET,r046_china_domain_mrs_e758d02261cd6db,🎯 国内流量'
-  - 'RULE-SET,r047_china_ipcidr_aa12dd9375fafd7f,🎯 国内流量,no-resolve'
-  - 'RULE-SET,r048_china_classical_rest_92992f8fa66,🎯 国内流量'
-  - 'RULE-SET,r049_geolocation_cn,🚀 全球网站'
+  - 'RULE-SET,r031_paypal_classical_3d035a8c84b7c30,💳 PayPal'
+  - 'RULE-SET,r032_apple_domain_mrs_7e2479ae82882b8,🍎 苹果服务'
+  - 'RULE-SET,r033_apple_ipcidr_mrs_848fc07c2d4b89e,🍎 苹果服务,no-resolve'
+  - 'RULE-SET,r034_apple_classical_rest_b2adb0dcf08,🍎 苹果服务'
+  - 'RULE-SET,r035_microsoft_domain_mrs_da6a9c1ccda,Ⓜ️ 微软服务'
+  - 'RULE-SET,r036_microsoft_classical_rest_5b731e8,Ⓜ️ 微软服务'
+  - 'RULE-SET,r037_google,📢 谷歌服务'
+  - 'RULE-SET,r038_nintendo_domain_mrs_a8a1429d19d0,🕹️ Nintendo'
+  - 'RULE-SET,r039_epic_domain_mrs_d4b78cc91b3bbcd5,🎮 Epic'
+  - 'RULE-SET,r040_riot_domain_mrs_c4d2cc3a77aee598,🎮 Riot'
+  - 'RULE-SET,r041_steam_classical_30f94ece8f1dec40,🎮 Steam'
+  - 'RULE-SET,r042_blizzard_domain_mrs_01db202407a7,🎮 Blizzard'
+  - 'RULE-SET,r043_amazon_classical_a4826c1f2b90230,📀 Amazon'
+  - 'RULE-SET,r044_privatetracker_classical_4f0a2a8,⏬ 下载服务'
+  - 'RULE-SET,r045_globalmedia_domain_mrs_2fd88f988,🌍 国外媒体'
+  - 'RULE-SET,r046_globalmedia_ipcidr_mrs_c48575703,🌍 国外媒体,no-resolve'
+  - 'RULE-SET,r047_globalmedia_classical_rest_4a756,🌍 国外媒体'
+  - 'RULE-SET,r048_china_domain_mrs_e758d02261cd6db,🎯 国内流量'
+  - 'RULE-SET,r049_china_ipcidr_aa12dd9375fafd7f,🎯 国内流量,no-resolve'
+  - 'RULE-SET,r050_china_classical_rest_92992f8fa66,🎯 国内流量'
+  - 'RULE-SET,r051_geolocation_cn,🚀 全球网站'
   - 'GEOIP,CN,🎯 国内流量'
   - 'GEOIP,JP,🇯🇵 日本网站'
   - 'MATCH,🐟 漏网之鱼'
